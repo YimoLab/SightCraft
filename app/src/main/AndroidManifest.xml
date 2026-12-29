@@ -2,11 +2,25 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        权限红线（PRD 6.3 / 计划 1.2）：当前 Manifest 不声明任何权限。
-        后续仅允许按 PRD 6.3 回写版新增：FOREGROUND_SERVICE / FOREGROUND_SERVICE_SPECIAL_USE / POST_NOTIFICATIONS /
-        SYSTEM_ALERT_WINDOW / REQUEST_IGNORE_BATTERY_OPTIMIZATIONS，以及仅扫码时按需申请的 CAMERA（D2）。
+        权限红线（PRD 6.3 / 计划 1.2）：
+        - 仍不声明：存储、位置、通讯录、短信、通话记录、相机（仅扫码时按需申请，D2）、
+          QUERY_ALL_PACKAGES、无障碍、设备管理员、MediaProjection、麦克风等；
+        - W3（M1-02 / M1-03）按 PRD 6.3 回写版新增 4 项悬浮准星必需权限（均已双签口径，见 docs/W3_开发记录.md）：
+          · SYSTEM_ALERT_WINDOW：显示悬浮准星（TYPE_APPLICATION_OVERLAY）
+          · FOREGROUND_SERVICE：悬浮准星前台服务
+          · FOREGROUND_SERVICE_SPECIAL_USE：Android 14+ specialUse 前台服务类型
+          · POST_NOTIFICATIONS：展示「准星运行中」常驻通知（Android 13+ 运行时申请，M5-04 权限引导落地）
+        - 后续仅允许按 PRD 6.3 回写版继续新增：REQUEST_IGNORE_BATTERY_OPTIMIZATIONS（电池优化白名单引导，M2/M4）
+          与仅扫码时按需申请的 CAMERA（D2）。
         任何新增权限或 SDK 需产品 + 研发负责人双签，并同步更新 PRD 6.3 权限表、隐私政策与 AC-10。
+        服务声明（OverlayService，exported=false，foregroundServiceType=specialUse + PROPERTY_SPECIAL_USE_FGS_SUBTYPE）
+        位于 :core:overlay 的 AndroidManifest.xml，由 Manifest 合并进入本包。
     -->
+
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".SightCraftApplication"

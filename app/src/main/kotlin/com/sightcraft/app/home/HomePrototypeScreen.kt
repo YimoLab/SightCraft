@@ -21,11 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,22 +53,33 @@ import com.sightcraft.core.designsystem.theme.SightCraftSpacing
 import com.sightcraft.core.designsystem.theme.SightCraftTheme
 import com.sightcraft.core.designsystem.theme.SightCraftType
 import com.sightcraft.core.model.ReticleParams
-import com.sightcraft.core.model.ReticleShape
+
+/** 首页 UI 状态（由 [HomeRoute] 注入；预览与截图用默认值）。 */
+data class HomeUiState(
+    val running: Boolean = true,
+    val selectedPresetIndex: Int = 0,
+    val activeTab: ScTab = ScTab.Home,
+)
 
 /**
- * 首页原型（M0-03，W2）：按 `design/home.html` 的视觉稿用 Compose 复刻，用于验收设计令牌与基础组件。
+ * 首页内容（M0-03 原型，W2 → W3 接入真实悬浮准星控制）：按 `design/home.html` 的视觉稿用 Compose 复刻。
  *
  * - 结构：顶部品牌栏 → 当前准星 Hero（光学测试台 + 读数）→ 快捷预设 3 格 → 精选模板 2 卡 → 底部 5 Tab；
  * - 快捷预设三格由真实渲染器几何绘制（[ReticleCanvas] ← [com.sightcraft.core.overlay.CrosshairRenderer]），
  *   Hero 测试台与精选模板画稿是设计稿中的示意插画（[HomeArtwork] 按原 SVG 坐标复刻）；
- * - 交互仅原型演示、不持久化：Hero 开关切换运行态（圆点 / 文案 / 实时胶囊透明度），点击快捷预设切换选中态。
+ * - 交互由 [HomeRoute] 驱动：Hero 开关启停悬浮准星服务，点击快捷预设切换当前预设并实时作用于悬浮准星；
+ *   本组件只做无状态渲染，便于预览与测试。
  */
 @Composable
-fun HomePrototypeScreen(modifier: Modifier = Modifier) {
+fun HomeContent(
+    state: HomeUiState,
+    modifier: Modifier = Modifier,
+    onToggleRunning: (Boolean) -> Unit = {},
+    onSelectPreset: (Int) -> Unit = {},
+    onSelectTab: (ScTab) -> Unit = {},
+) {
     val colors = SightCraftTheme.colors
-    var running by remember { mutableStateOf(true) }
-    var selectedPreset by remember { mutableIntStateOf(0) }
-    var activeTab by remember { mutableStateOf(ScTab.Home) }
+    val preset = QuickPresets.items[state.selectedPresetIndex.coerceIn(0, QuickPresets.items.lastIndex)]
 
     Box(
         modifier = modifier
@@ -104,13 +110,13 @@ fun HomePrototypeScreen(modifier: Modifier = Modifier) {
                     .padding(horizontal = SightCraftSpacing.pad)
                     .padding(top = 2.dp, bottom = 20.dp),
             ) {
-                HeroCard(running = running, onRunningChange = { running = it })
+                HeroCard(preset = preset, running = state.running, onRunningChange = onToggleRunning)
                 Spacer(Modifier.height(14.dp))
-                QuickPresetsSection(selected = selectedPreset, onSelect = { selectedPreset = it })
+                QuickPresetsSection(selected = state.selectedPresetIndex, onSelect = onSelectPreset)
                 Spacer(Modifier.height(14.dp))
                 FeaturedTemplatesSection()
             }
-            ScTabBar(active = activeTab, onSelect = { activeTab = it })
+            ScTabBar(active = state.activeTab, onSelect = onSelectTab)
         }
     }
 }
@@ -156,19 +162,9 @@ private fun HomeHeader(modifier: Modifier = Modifier) {
 // Hero：当前准星
 // ---------------------------------------------------------------------------------------------
 
-/** 当前准星（PRD 附录 15.1 首装推荐：红点圈 18dp / 粗 3 / 描边 1 / 留空 30%）。 */
-private val HeroPresetParams = ReticleParams(
-    color = "#FF3B30",
-    size = 18,
-    thickness = 3,
-    outline = 1,
-    outlineColor = "#000000",
-    gap = 30,
-    alpha = 100,
-)
-
 @Composable
 private fun HeroCard(
+    preset: QuickPreset,
     running: Boolean,
     onRunningChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -214,10 +210,10 @@ private fun HeroCard(
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(text = "红点圈", style = SightCraftType.heroName, color = colors.ink)
+                    Text(text = preset.name, style = SightCraftType.heroName, color = colors.ink)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "点 + 环 · 双端通用 · 预设 01",
+                        text = preset.description,
                         style = SightCraftType.caption,
                         color = colors.muted,
                     )
@@ -240,7 +236,7 @@ private fun HeroCard(
                 }
             }
             HeroStage(running = running)
-            HeroReadout(params = HeroPresetParams)
+            HeroReadout(params = preset.params)
         }
     }
 }
@@ -400,33 +396,9 @@ private fun ReadoutCell(
 // ---------------------------------------------------------------------------------------------
 
 /**
- * 快捷预设（三格）预览参数：按 `design/home.html` 的 34dp 图标比例调校，由 [ReticleCanvas] 用真实渲染器几何绘制。
- * 第 3 格「高对比圆环」在设计稿图标中带中心点，故预览形状用 DOT_RING（gap 50 时点最小）。
+ * 快捷预设（三格）：数据来自 [QuickPresets]（PRD 附录 15.1 首装推荐参数），
+ * 图标由 [ReticleCanvas] 用真实渲染器几何按真实参数绘制——图标即悬浮准星的实际样式。
  */
-private data class QuickPreset(
-    val name: String,
-    val shape: ReticleShape,
-    val params: ReticleParams,
-)
-
-private val QuickPresetItems = listOf(
-    QuickPreset(
-        name = "红点圈",
-        shape = ReticleShape.DOT_RING,
-        params = ReticleParams(color = "#FF3B30", size = 24, thickness = 3, outline = 0, gap = 22, alpha = 100),
-    ),
-    QuickPreset(
-        name = "竞技十字",
-        shape = ReticleShape.CROSS,
-        params = ReticleParams(color = "#00E5FF", size = 28, thickness = 2, outline = 0, gap = 24, alpha = 100),
-    ),
-    QuickPreset(
-        name = "高对比圆环",
-        shape = ReticleShape.DOT_RING,
-        params = ReticleParams(color = "#FFFFFF", size = 25, thickness = 3, outline = 0, gap = 50, alpha = 100),
-    ),
-)
-
 @Composable
 private fun QuickPresetsSection(
     selected: Int,
@@ -440,7 +412,7 @@ private fun QuickPresetsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            QuickPresetItems.forEachIndexed { index, preset ->
+            QuickPresets.items.forEachIndexed { index, preset ->
                 QuickPresetTile(
                     preset = preset,
                     active = index == selected,
@@ -644,8 +616,8 @@ private fun FeaturedCard(
 
 @Preview(showBackground = true, backgroundColor = 0xFF0A101A, widthDp = 390, heightDp = 844)
 @Composable
-private fun HomePrototypePreview() {
+private fun HomeContentPreview() {
     SightCraftTheme {
-        HomePrototypeScreen()
+        HomeContent(HomeUiState())
     }
 }

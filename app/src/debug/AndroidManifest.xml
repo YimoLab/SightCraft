@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        仅 debug 构建：G2 验证面板（W3）。release 不包含此 Activity。
+        exported=true 仅为方便 adb 启动验证：
+          adb shell am start -n com.sightcraft.app.debug/com.sightcraft.app.debug.G2DebugActivity
+    -->
+    <application>
+        <activity
+            android:name="com.sightcraft.app.debug.G2DebugActivity"
+            android:exported="true"
+            android:label="G2 验证"
+            android:theme="@style/Theme.SightCraft" />
+    </application>
+
+</manifest>

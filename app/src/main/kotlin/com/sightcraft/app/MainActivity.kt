@@ -8,12 +8,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import com.sightcraft.app.home.HomePrototypeScreen
+import com.sightcraft.app.home.HomeContent
+import com.sightcraft.app.home.HomeRoute
+import com.sightcraft.app.home.HomeUiState
 import com.sightcraft.core.designsystem.theme.SightCraftTheme
 
 /**
  * 唯一 Activity。
  * W2（M0-03）起接入设计系统主题，并以「首页原型」承载验收（design/home.html → Compose）；
+ * W3（M1-02 ~ M1-04）起首页开关 / 快捷预设驱动真实的悬浮准星前台服务；
  * 正式首页 / 5 Tab 导航在 M5-01 / M5-07 落地。
  */
 class MainActivity : ComponentActivity() {
@@ -24,9 +27,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        val container = (application as SightCraftApplication).container
         setContent {
             AppTheme {
-                HomePrototypeScreen()
+                HomeRoute(container = container)
             }
         }
     }
@@ -42,6 +46,6 @@ private fun AppTheme(content: @Composable () -> Unit) {
 @Composable
 private fun HomePrototypePreview() {
     AppTheme {
-        HomePrototypeScreen()
+        HomeContent(state = HomeUiState())
     }
 }
