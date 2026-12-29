@@ -1,7 +1,10 @@
 package com.sightcraft.core.overlay
 
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -28,6 +31,8 @@ import kotlinx.coroutines.flow.update
  * @property ballSnapEdge 最近一次松手吸附的边缘：LEFT / RIGHT / TOP / BOTTOM；null 表示尚未吸边
  * @property ballXRatio / ballYRatio 小窗位置比例：拖动中实时更新，松手吸边量化后提交
  * @property ballCommitSeq 小窗位置提交序号：每次松手吸边 +1，UI 观察到变化后把 [ballXRatio] / [ballYRatio] 落盘
+ * @property reticleVisible 准星是否可见（M2-02 小窗菜单「显示准星」开关；隐藏时服务与小窗继续运行）
+ * @property menuOpen 悬浮小窗菜单当前是否展开（M2-02）
  */
 data class OverlayStatus(
     val running: Boolean = false,
@@ -56,6 +61,8 @@ data class OverlayStatus(
     val ballXRatio: Float = 0f,
     val ballYRatio: Float = 0f,
     val ballCommitSeq: Int = 0,
+    val reticleVisible: Boolean = true,
+    val menuOpen: Boolean = false,
 )
 
 /**
@@ -68,7 +75,16 @@ object OverlayRuntime {
 
     val status: StateFlow<OverlayStatus> = _status.asStateFlow()
 
+    /** 小窗菜单动作事件（M2-02）：服务发出，App 侧持久化桥消费（写回 DataStore）。 */
+    private val _menuEvents = MutableSharedFlow<OverlayMenuEvent>(extraBufferCapacity = 16)
+
+    val menuEvents: SharedFlow<OverlayMenuEvent> = _menuEvents.asSharedFlow()
+
     internal fun update(transform: (OverlayStatus) -> OverlayStatus) {
         _status.update(transform)
+    }
+
+    internal fun emitMenuEvent(event: OverlayMenuEvent) {
+        _menuEvents.tryEmit(event)
     }
 }

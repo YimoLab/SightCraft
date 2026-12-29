@@ -17,11 +17,13 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
 import com.sightcraft.core.model.BallSize
@@ -46,6 +48,10 @@ import kotlin.math.roundToInt
  *   退出模式立即恢复 `FLAG_NOT_TOUCHABLE`；
  * - 悬浮小窗（M2-01）：独立可触摸 overlay 窗口，三档尺寸 / 拖动 / 松手吸边 / 最短边比例记忆 / 静置 3 秒 40% 透明 /
  *   触摸恢复 / 固定小窗位置锁 / 可关闭；与准星同时受灭屏暂停与旋转重排管理；
+ * - 悬浮小窗菜单（M2-02，FR-02-03）：单击小窗展开半透明菜单（显示准星开关、我的预设横向列表点选即切换、
+ *   编辑当前准星、位置调整 / 归中、打开 App、隐藏悬浮小窗、停止准星）；拖动仍走拖动路径（超过 touchSlop 才进入拖动），
+ *   锁定位置时仍可单击开菜单；点菜单外空白处（ACTION_OUTSIDE）收起，5 秒无操作自动收起；动作结果通过
+ *   [OverlayRuntime.menuEvents] 通知 App 侧持久化桥；
  * - `ACTION_SCREEN_OFF` 暂停（隐藏两个窗口），`ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` 恢复；不持有 WakeLock；
  * - `onConfigurationChanged`（旋转 / 折叠 / 分辨率 / 密度变化）按当前 WindowMetrics 重算窗口尺寸与位置；
  * - 状态写入 [OverlayRuntime.status]；失败原因写入 `lastError`（不崩溃）。
@@ -86,6 +92,22 @@ class OverlayService : Service() {
     private var ballDimmed = false
     private var ballSnapEdge: String? = null
     private var ballCommitSeq = 0
+    private var ballTouchDownX = 0f
+    private var ballTouchDownY = 0f
+    private var ballTapCandidate = false
+
+    // ---- M2-02 悬浮小窗菜单 ----
+    private var menuView: BallMenuView? = null
+    private var menuLayoutParams: WindowManager.LayoutParams? = null
+    private var menuOpen = false
+    private var menuPresets: List<OverlayPreset> = emptyList()
+    private var menuActivePresetId: String? = null
+    private var reticleVisible = true
+    private var menuDismissedAt = 0L
+
+    private val menuAutoDismiss = Runnable {
+        if (menuOpen) closeMenu("auto 5s idle")
+    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -135,6 +157,8 @@ class OverlayService : Service() {
             offsetXRatio = intent.getFloatExtra(EXTRA_OFFSET_X, 0f)
             offsetYRatio = intent.getFloatExtra(EXTRA_OFFSET_Y, 0f)
             ballConfig = intent.toBallConfig()
+            // ACTION_START 是一次显式开启：若准星此前被小窗菜单隐藏，重新显示（悬浮小窗保持运行）
+            reticleVisible = true
             applyContent(content)
             return START_STICKY
         }
@@ -188,11 +212,35 @@ class OverlayService : Service() {
             }
             Log.i(TAG, "ball config changed -> reposition x=${ballLp.x} y=${ballLp.y} side=${ballSide}px")
         }
+        // 菜单展开中：跟随小窗重新定位（否则直接收起，避免停在旧位置）
+        if (menuOpen) {
+            val mv = menuView
+            val mlp = menuLayoutParams
+            if (mv != null && mlp != null && ballLp != null) {
+                val mp = OverlayWindowLayout.menuPosition(
+                    area = area,
+                    insets = insets,
+                    menuWidthPx = mlp.width,
+                    menuHeightPx = mlp.height,
+                    ballX = ballLp.x,
+                    ballY = ballLp.y,
+                    ballSidePx = ballLp.width,
+                    gapPx = menuGapPx(),
+                )
+                mlp.x = mp.x
+                mlp.y = mp.y
+                windowManager.updateViewLayout(mv, mlp)
+                mv.invalidate()
+            } else {
+                closeMenu("config change")
+            }
+        }
         updateWindowStatus(lp, side)
         Log.i(TAG, "config changed -> recenter x=${lp.x} y=${lp.y} side=${side}px")
     }
 
     override fun onDestroy() {
+        closeMenu("destroy")
         removeBall()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }
@@ -211,6 +259,9 @@ class OverlayService : Service() {
             inForeground = false
         }
         lastContent = null
+        reticleVisible = true
+        menuPresets = emptyList()
+        menuActivePresetId = null
         if (activeInstance === this) activeInstance = null
         OverlayRuntime.update { OverlayStatus() }
         Log.i(TAG, "service destroyed, overlay removed")
@@ -242,6 +293,7 @@ class OverlayService : Service() {
         val lp = layoutParams ?: return
         view.setContent(content)
         ballView?.setContent(content)
+        updateReticleVisibility()
         val side = windowSideFor(view)
         val path: String
         if (lp.width != side || lp.height != side) {
@@ -272,6 +324,8 @@ class OverlayService : Service() {
                 offsetXRatio = offsetXRatio,
                 offsetYRatio = offsetYRatio,
                 offsetCommitSeq = offsetCommitSeq,
+                reticleVisible = reticleVisible,
+                menuOpen = menuOpen,
             )
         }
         Log.i(
@@ -312,6 +366,7 @@ class OverlayService : Service() {
         }
         positionWindow(lp, side)
         view.pendingSinceNs = startNs
+        view.visibility = if (screenPaused || !reticleVisible) View.INVISIBLE else View.VISIBLE
         try {
             windowManager.addView(view, lp)
         } catch (e: RuntimeException) {
@@ -343,6 +398,8 @@ class OverlayService : Service() {
                 offsetXRatio = offsetXRatio,
                 offsetYRatio = offsetYRatio,
                 offsetCommitSeq = offsetCommitSeq,
+                reticleVisible = reticleVisible,
+                menuOpen = menuOpen,
             )
         }
         Log.i(TAG, "overlay shown side=${side}px x=${lp.x} y=${lp.y} adjust=$positionAdjusting")
@@ -418,6 +475,10 @@ class OverlayService : Service() {
             return
         }
         view.adjusting = enabled
+        menuView?.let { mv ->
+            mv.positionAdjusting = enabled
+            mv.invalidate()
+        }
         val area = currentArea()
         val insets = currentSafeInsets()
         val centerX = lp.x + lp.width / 2f
@@ -574,6 +635,7 @@ class OverlayService : Service() {
         }
         ballConfig = ballConfig.copy(visible = visible)
         if (!visible) {
+            closeMenu("ball hidden")
             removeBall()
             publishBallStatus()
             Log.i(TAG, "ball hidden")
@@ -688,6 +750,7 @@ class OverlayService : Service() {
         ballView = view
         ballLayoutParams = lp
         ballDragging = false
+        ballTapCandidate = false
         ballDimmed = false
         ballSnapEdge = null
         view.visibility = if (screenPaused) View.INVISIBLE else View.VISIBLE
@@ -700,6 +763,7 @@ class OverlayService : Service() {
     }
 
     private fun removeBall() {
+        closeMenu("ball removed")
         ballView?.let { view ->
             view.cancelIdleDim()
             runCatching { windowManager.removeViewImmediate(view) }
@@ -737,18 +801,26 @@ class OverlayService : Service() {
         val lp = ballLayoutParams ?: return
         when (action) {
             MotionEvent.ACTION_DOWN -> {
-                if (ballConfig.locked) {
-                    Log.i(TAG, "ball touch locked -> drag ignored")
-                    return
-                }
-                ballDragging = true
-                ballMoveLogged = false
+                // M2-02：单击开/关菜单，移动超过 touchSlop 才进入拖动；锁定位置时只禁用拖动，单击仍可开菜单
+                ballTouchDownX = rawX
+                ballTouchDownY = rawY
                 ballGrabDx = rawX - (lp.x + lp.width / 2f)
                 ballGrabDy = rawY - (lp.y + lp.height / 2f)
-                OverlayRuntime.update { it.copy(ballDragging = true) }
+                ballTapCandidate = true
+                ballMoveLogged = false
             }
             MotionEvent.ACTION_MOVE -> {
-                if (!ballDragging) return
+                if (!ballDragging) {
+                    if (!ballTapCandidate || ballConfig.locked) return
+                    val slop = ViewConfiguration.get(this).scaledTouchSlop
+                    val dx = rawX - ballTouchDownX
+                    val dy = rawY - ballTouchDownY
+                    if (dx * dx + dy * dy <= slop * slop) return
+                    ballDragging = true
+                    ballTapCandidate = false
+                    if (menuOpen) closeMenu("ball drag")
+                    OverlayRuntime.update { it.copy(ballDragging = true) }
+                }
                 val area = currentArea()
                 val insets = currentSafeInsets()
                 val point = OverlayWindowLayout.positionForCenter(
@@ -775,12 +847,39 @@ class OverlayService : Service() {
                     )
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (!ballDragging) return
-                ballDragging = false
-                snapBallAfterDrag(view, lp)
+            MotionEvent.ACTION_UP -> {
+                if (ballDragging) {
+                    ballDragging = false
+                    ballTapCandidate = false
+                    snapBallAfterDrag(view, lp)
+                } else if (ballTapCandidate) {
+                    ballTapCandidate = false
+                    onBallTap()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                if (ballDragging) {
+                    ballDragging = false
+                    snapBallAfterDrag(view, lp)
+                }
+                ballTapCandidate = false
             }
         }
+    }
+
+    private fun onBallTap() {
+        if (menuOpen) {
+            closeMenu("ball tap")
+            return
+        }
+        // 点菜单外空白处时，ACTION_OUTSIDE 先收起菜单；若这一下正好点在悬浮小窗上，不把同一次点击重新当成「展开」
+        val sinceDismiss = SystemClock.uptimeMillis() - menuDismissedAt
+        if (sinceDismiss in 0 until TAP_REOPEN_GUARD_MS) {
+            Log.i(TAG, "ball tap ignored: menu just dismissed by outside touch")
+            return
+        }
+        Log.i(TAG, "ball tap -> toggle menu locked=${ballConfig.locked}")
+        openMenu()
     }
 
     /** 小窗松手：吸附最近的安全区边缘，按 1dp 量化比例记忆并推进提交序号。 */
@@ -809,17 +908,225 @@ class OverlayService : Service() {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // M2-02 悬浮小窗菜单
+    // ---------------------------------------------------------------------------------------------
+
+    /** 更新菜单里的「我的预设」与当前选中项（App 侧持久化桥 / 预设仓库变化时调用）。 */
+    internal fun setMenuPresets(presets: List<OverlayPreset>, activePresetId: String?) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setMenuPresets(presets, activePresetId) }
+            return
+        }
+        menuPresets = presets
+        menuActivePresetId = activePresetId
+        menuView?.let { view ->
+            view.presets = presets
+            view.activePresetId = activePresetId
+        }
+    }
+
+    /** 显示 / 隐藏准星（小窗菜单「显示准星」开关）：不停止服务、不隐藏小窗、不撤通知。 */
+    internal fun setReticleVisible(visible: Boolean) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setReticleVisible(visible) }
+            return
+        }
+        if (reticleVisible == visible) {
+            menuView?.let { it.reticleVisible = visible }
+            return
+        }
+        reticleVisible = visible
+        if (!visible && positionAdjusting) setPositionAdjustMode(false)
+        updateReticleVisibility()
+        OverlayRuntime.update { it.copy(reticleVisible = visible) }
+        menuView?.let { view ->
+            view.reticleVisible = visible
+            view.invalidate()
+        }
+        Log.i(TAG, "reticle visible=$visible")
+    }
+
+    private fun updateReticleVisibility() {
+        val view = overlayView ?: return
+        val show = !screenPaused && reticleVisible
+        view.visibility = if (show) View.VISIBLE else View.INVISIBLE
+        if (show) view.invalidate()
+    }
+
+    private fun menuGapPx(): Int = ceil(MENU_GAP_DP * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+
+    private fun openMenu() {
+        if (menuOpen) return
+        val ballLp = ballLayoutParams ?: return
+        if (ballView == null || overlayView == null) return
+        val d = resources.displayMetrics.density
+        val widthPx = BallMenuView.widthPx(d)
+        val heightPx = BallMenuView.heightPx(d)
+        val view = BallMenuView(this).apply {
+            presets = menuPresets
+            activePresetId = menuActivePresetId
+            // 显式限定外层 Service 字段：apply 接收者同名属性会遮蔽 Service 属性
+            reticleVisible = this@OverlayService.reticleVisible
+            positionAdjusting = this@OverlayService.positionAdjusting
+            onAction = ::onMenuAction
+            onUserActivity = ::resetMenuAutoDismiss
+            onOutsideTouch = ::onMenuOutsideTouch
+        }
+        val lp = WindowManager.LayoutParams(
+            widthPx,
+            heightPx,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            MENU_WINDOW_FLAGS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            alpha = 1f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        val point = OverlayWindowLayout.menuPosition(
+            area = currentArea(),
+            insets = currentSafeInsets(),
+            menuWidthPx = widthPx,
+            menuHeightPx = heightPx,
+            ballX = ballLp.x,
+            ballY = ballLp.y,
+            ballSidePx = ballLp.width,
+            gapPx = menuGapPx(),
+        )
+        lp.x = point.x
+        lp.y = point.y
+        try {
+            windowManager.addView(view, lp)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "menu addView failed", e)
+            return
+        }
+        menuView = view
+        menuLayoutParams = lp
+        menuOpen = true
+        OverlayRuntime.update { it.copy(menuOpen = true) }
+        resetMenuAutoDismiss()
+        Log.i(
+            TAG,
+            "menu opened x=${lp.x} y=${lp.y} size=[${lp.width},${lp.height}] presets=${menuPresets.size}",
+        )
+    }
+
+    private fun closeMenu(reason: String) {
+        if (!menuOpen && menuView == null) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { closeMenu(reason) }
+            return
+        }
+        mainHandler.removeCallbacks(menuAutoDismiss)
+        val view = menuView
+        if (view != null) {
+            runCatching { windowManager.removeViewImmediate(view) }
+                .onFailure { Log.w(TAG, "menu removeView failed", it) }
+        }
+        menuView = null
+        menuLayoutParams = null
+        menuOpen = false
+        OverlayRuntime.update { it.copy(menuOpen = false) }
+        Log.i(TAG, "menu closed reason=$reason")
+    }
+
+    /** 菜单内任意触摸：重置 5 秒自动收起计时（FR-02-03）。 */
+    private fun resetMenuAutoDismiss() {
+        mainHandler.removeCallbacks(menuAutoDismiss)
+        if (menuOpen) mainHandler.postDelayed(menuAutoDismiss, MENU_AUTO_DISMISS_MS)
+    }
+
+    /** 点击菜单外空白处：收起菜单（记录时间，避免同一次点击落在小窗上又把菜单打开）。 */
+    private fun onMenuOutsideTouch() {
+        menuDismissedAt = SystemClock.uptimeMillis()
+        mainHandler.post { closeMenu("outside touch") }
+    }
+
+    private fun onMenuAction(action: BallMenuAction) {
+        when (action) {
+            BallMenuAction.ToggleReticle -> {
+                val next = !reticleVisible
+                setReticleVisible(next)
+                OverlayRuntime.emitMenuEvent(OverlayMenuEvent.ReticleVisibilityChanged(next))
+                Log.i(TAG, "menu toggle reticle -> $next")
+            }
+            is BallMenuAction.SelectPreset -> selectMenuPreset(action.presetId)
+            BallMenuAction.EditCurrent -> {
+                closeMenu("edit")
+                launchApp(openEditor = true)
+            }
+            BallMenuAction.TogglePositionAdjust -> {
+                setPositionAdjustMode(!positionAdjusting)
+                resetMenuAutoDismiss()
+                Log.i(TAG, "menu position adjust -> $positionAdjusting")
+            }
+            BallMenuAction.Recenter -> {
+                recenter()
+                resetMenuAutoDismiss()
+            }
+            BallMenuAction.OpenApp -> {
+                closeMenu("open app")
+                launchApp(openEditor = false)
+            }
+            BallMenuAction.HideBall -> {
+                closeMenu("hide ball")
+                setBallVisible(false)
+                OverlayRuntime.emitMenuEvent(OverlayMenuEvent.BallHidden)
+                Log.i(TAG, "menu hide ball")
+            }
+            BallMenuAction.Stop -> {
+                closeMenu("stop")
+                OverlayRuntime.emitMenuEvent(OverlayMenuEvent.StopRequested)
+                Log.i(TAG, "menu stop")
+                stopSelf()
+            }
+        }
+    }
+
+    /** 横向预设列表点选：实时切换准星内容（只重绘窗口），菜单保持在原位并高亮新选中项。 */
+    private fun selectMenuPreset(presetId: String) {
+        val preset = menuPresets.firstOrNull { it.id == presetId } ?: return
+        menuActivePresetId = preset.id
+        menuView?.let { view ->
+            view.activePresetId = preset.id
+            view.invalidate()
+        }
+        applyContent(preset.content)
+        OverlayRuntime.emitMenuEvent(OverlayMenuEvent.PresetSelected(preset.id))
+        Log.i(TAG, "menu preset selected id=${preset.id} name=${preset.name}")
+    }
+
+    /** 从悬浮层打开 App（同进程直接拉起 MainActivity）；[openEditor] 时携带路由 extra 直达编辑页。 */
+    private fun launchApp(openEditor: Boolean) {
+        val intent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            if (openEditor) putExtra(EXTRA_OPEN_ROUTE, ROUTE_EDITOR)
+        }
+        if (intent == null) {
+            Log.w(TAG, "launch app failed: no launch intent")
+            return
+        }
+        runCatching { startActivity(intent) }
+            .onFailure { Log.w(TAG, "launch app failed", it) }
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // 灭屏暂停 / 亮屏恢复（不持有 WakeLock）
     // ---------------------------------------------------------------------------------------------
 
     private fun setScreenPaused(paused: Boolean) {
         if (screenPaused == paused) return
         screenPaused = paused
+        if (paused) closeMenu("screen off")
         val view = overlayView
         if (view != null) {
             view.paused = paused
-            view.visibility = if (paused) View.INVISIBLE else View.VISIBLE
-            if (!paused) view.invalidate()
+            val showReticle = !paused && reticleVisible
+            view.visibility = if (showReticle) View.VISIBLE else View.INVISIBLE
+            if (showReticle) view.invalidate()
         }
         val ball = ballView
         if (ball != null) {
@@ -909,6 +1216,28 @@ class OverlayService : Service() {
         private const val BALL_WINDOW_FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+
+        /**
+         * M2-02：悬浮小窗菜单可触摸、不抢焦点、全屏坐标、硬件加速 + 监听窗口外触摸。
+         * 不抢焦点 → 触摸不落在菜单上的部分继续传给下层（游戏操作不被打断），同时以 ACTION_OUTSIDE 通知本窗口收起菜单。
+         */
+        private const val MENU_WINDOW_FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+
+        /** M2-02：菜单无操作自动收起时长（FR-02-03：5 秒）。 */
+        private const val MENU_AUTO_DISMISS_MS = 5_000L
+
+        /** M2-02：菜单与小窗之间的间距（dp）。 */
+        private const val MENU_GAP_DP = 8f
+
+        /** M2-02：菜单刚被空白处点击收起后的防重开窗口（ms）。 */
+        private const val TAP_REOPEN_GUARD_MS = 300L
+
+        /** 悬浮小窗「编辑当前准星」/ 打开 App 拉起 MainActivity 时的路由 extra 与取值。 */
+        const val EXTRA_OPEN_ROUTE = "com.sightcraft.core.overlay.extra.OPEN_ROUTE"
+        const val ROUTE_EDITOR = "editor"
 
         private const val EXTRA_SHAPE = "shape"
         private const val EXTRA_COLOR = "color"

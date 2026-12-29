@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import com.sightcraft.core.model.BallSize
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -24,6 +25,9 @@ class OverlayController(context: Context) {
 
     /** 运行状态（进程内共享，见 [OverlayRuntime]）。 */
     val status: StateFlow<OverlayStatus> = OverlayRuntime.status
+
+    /** 悬浮小窗菜单动作事件（M2-02）：App 侧持久化桥消费后写回 DataStore。 */
+    val menuEvents: SharedFlow<OverlayMenuEvent> = OverlayRuntime.menuEvents
 
     /** 是否已获得「显示在其他应用上层」权限（`Settings.ACTION_MANAGE_OVERLAY_PERMISSION`）。 */
     fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(appContext)
@@ -97,6 +101,23 @@ class OverlayController(context: Context) {
     fun setBallPosition(xRatio: Float, yRatio: Float): Boolean {
         val service = OverlayService.activeInstance ?: return false
         service.setBallPosition(xRatio, yRatio)
+        return true
+    }
+
+    /**
+     * 更新悬浮小窗菜单里的「我的预设」列表与当前选中项（M2-02）。
+     * 服务运行中时同步刷新（菜单展开中会立即重绘）；未运行时为 no-op。
+     */
+    fun setMenuPresets(presets: List<OverlayPreset>, activePresetId: String?): Boolean {
+        val service = OverlayService.activeInstance ?: return false
+        service.setMenuPresets(presets, activePresetId)
+        return true
+    }
+
+    /** 显示 / 隐藏准星（M2-02 小窗菜单「显示准星」开关）：只切换准星可见性，不停止服务与小窗。 */
+    fun setReticleVisible(visible: Boolean): Boolean {
+        val service = OverlayService.activeInstance ?: return false
+        service.setReticleVisible(visible)
         return true
     }
 

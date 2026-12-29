@@ -162,6 +162,56 @@ object OverlayWindowLayout {
         return Snap(cx, cy, edge)
     }
 
+    /**
+     * 悬浮小窗菜单定位（M2-02，FR-02-03）：优先放在小窗正上方（水平以小窗中心对齐并夹进安全区）；
+     * 上方放不下时翻到小窗下方；上下都放不下时竖直方向夹进安全区。
+     * 结果始终落在安全区内（安全区放不下菜单时退回显示区域），不遮挡小窗自身。
+     *
+     * @param ballX / ballY 小窗左上角（px）
+     * @param gapPx 菜单与小窗之间的间距（px）
+     */
+    fun menuPosition(
+        area: Area,
+        insets: Insets,
+        menuWidthPx: Int,
+        menuHeightPx: Int,
+        ballX: Int,
+        ballY: Int,
+        ballSidePx: Int,
+        gapPx: Int,
+    ): Point {
+        val xRange = topLeftRange(
+            area.left, area.right, insets.left, insets.right, menuWidthPx,
+        )
+        val yRange = topLeftRange(
+            area.top, area.bottom, insets.top, insets.bottom, menuHeightPx,
+        )
+        val desiredX = ballX + ballSidePx / 2 - menuWidthPx / 2
+        val x = desiredX.coerceIn(xRange.lo, xRange.hi)
+        val above = ballY - gapPx - menuHeightPx
+        val below = ballY + ballSidePx + gapPx
+        val y = when {
+            above >= yRange.lo -> above.coerceAtMost(yRange.hi)
+            else -> below.coerceIn(yRange.lo, yRange.hi)
+        }
+        return Point(x, y)
+    }
+
+    private data class TopLeftRange(val lo: Int, val hi: Int)
+
+    /** 尺寸为 [size] 的窗口左上角可取范围：优先安全区，安全区放不下退回显示区域，显示区域都放不下退化为居中。 */
+    private fun topLeftRange(areaMin: Int, areaMax: Int, insetMin: Int, insetMax: Int, size: Int): TopLeftRange {
+        val areaLo = areaMin
+        val areaHi = areaMax - size
+        if (areaLo > areaHi) {
+            val centered = areaMin + (areaMax - areaMin - size) / 2
+            return TopLeftRange(centered, centered)
+        }
+        val safeLo = areaMin + insetMin
+        val safeHi = areaMax - insetMax - size
+        return if (safeLo <= safeHi) TopLeftRange(safeLo, safeHi) else TopLeftRange(areaLo, areaHi)
+    }
+
     private fun shortestSide(area: Area): Int = min(area.width, area.height).coerceAtLeast(1)
 
     /** 中心的可取范围（px）：优先安全区，安全区放不下时退回显示区域，显示区域都放不下时退化为中心点。 */

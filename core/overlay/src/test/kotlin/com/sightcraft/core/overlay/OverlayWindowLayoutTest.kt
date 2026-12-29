@@ -352,4 +352,82 @@ class OverlayWindowLayoutTest {
         assertTrue(p.x >= 0 && p.x + side <= landscape.width)
         assertTrue(p.y >= 0 && p.y + side <= landscape.height)
     }
+
+    // ---- M2-02 小窗菜单定位 ----
+
+    private val menuW = 900 // 300dp @ 3x
+    private val menuH = 954 // 318dp @ 3x
+    private val gap = 24 // 8dp @ 3x
+    private val ball = 180 // 60dp @ 3x
+    private val statusBar = OverlayWindowLayout.Insets(0, 110, 0, 63)
+
+    @Test
+    fun `menu opens above ball centered horizontally when there is room`() {
+        val ballX = 500
+        val ballY = 2300
+        val p = OverlayWindowLayout.menuPosition(portrait, statusBar, menuW, menuH, ballX, ballY, ball, gap)
+        // 竖直：小窗上方留 8dp 间距
+        assertEquals(ballY - gap - menuH, p.y)
+        // 水平：菜单中心对齐小窗中心 → x = ballX + ball/2 - menuW/2
+        assertEquals(ballX + ball / 2 - menuW / 2, p.x)
+        // 不遮挡小窗
+        assertTrue(p.y + menuH + gap <= ballY)
+    }
+
+    @Test
+    fun `menu flips below ball when ball is near the top`() {
+        val ballX = 500
+        val ballY = 130
+        val p = OverlayWindowLayout.menuPosition(portrait, statusBar, menuW, menuH, ballX, ballY, ball, gap)
+        assertEquals(ballY + ball + gap, p.y)
+        assertTrue(p.y > ballY)
+        assertTrue(p.y + menuH <= portrait.height)
+    }
+
+    @Test
+    fun `menu stays inside horizontal safe area near screen edges`() {
+        val right = OverlayWindowLayout.menuPosition(portrait, statusBar, menuW, menuH, 1040, 2300, ball, gap)
+        assertEquals(portrait.right - statusBar.right - menuW, right.x)
+        val left = OverlayWindowLayout.menuPosition(portrait, statusBar, menuW, menuH, 0, 2300, ball, gap)
+        assertEquals(statusBar.left, left.x)
+    }
+
+    @Test
+    fun `menu respects top and bottom insets`() {
+        // 小窗贴顶：翻到下方，且不越过底部安全区
+        val low = OverlayWindowLayout.menuPosition(portrait, statusBar, menuW, menuH, 500, 2712 - ball, ball, gap)
+        // 小窗贴底：优先放上方；上方放不下时夹进安全区
+        assertTrue(low.y >= statusBar.top)
+        assertTrue(low.y + menuH <= portrait.bottom - statusBar.bottom)
+        val veryLow = OverlayWindowLayout.menuPosition(portrait, statusBar, menuW, menuH, 500, 2712 - 10, ball, gap)
+        // 小窗压到导航栏内：菜单仍夹在底部安全区之上
+        assertEquals(2712 - statusBar.bottom - menuH, veryLow.y)
+        assertTrue(veryLow.y >= statusBar.top)
+        assertTrue(veryLow.y + menuH <= portrait.bottom - statusBar.bottom)
+    }
+
+    @Test
+    fun `menu in landscape stays fully inside safe area`() {
+        val landInsets = OverlayWindowLayout.Insets(110, 0, 110, 0)
+        val ballX = 2400
+        val ballY = 600
+        val p = OverlayWindowLayout.menuPosition(landscape, landInsets, menuW, menuH, ballX, ballY, ball, gap)
+        assertTrue(p.x >= landInsets.left)
+        assertTrue(p.x + menuW <= landscape.width - landInsets.right)
+        assertTrue(p.y >= 0)
+        assertTrue(p.y + menuH <= landscape.height)
+    }
+
+    @Test
+    fun `menu taller than safe area falls back to display bounds`() {
+        // 安全区高度 1080 − 110 − 63 = 907 < 菜单 954，但显示区域 1080 放得下
+        val medium = OverlayWindowLayout.Area(0, 0, 1220, 1080)
+        val p = OverlayWindowLayout.menuPosition(medium, statusBar, menuW, menuH, 500, 800, ball, gap)
+        assertEquals(medium.height - menuH, p.y)
+        assertTrue(p.y + menuH <= medium.height)
+        // 连显示区域都放不下时垂直居中（上下均分裁切），不崩溃
+        val tiny = OverlayWindowLayout.Area(0, 0, 1220, 900)
+        val t = OverlayWindowLayout.menuPosition(tiny, statusBar, menuW, menuH, 500, 780, ball, gap)
+        assertEquals((tiny.height - menuH) / 2, t.y)
+    }
 }
