@@ -105,4 +105,4 @@ repository.storageNotice.collect { notice -> if (notice != null) { /* 提示用�
 |---|---|---|
 | M0-02 工程脚手架 + CI + 签名与版本号 | ✅ 完成 | 7 模块骨架 + 4 个约定插件 + 版本目录 + CI workflow + 签名 / 版本号配置。已验证：`:app:assembleDebug`（com.sightcraft.app.debug，12.2 MB）、`:app:assembleRelease`（无 keystore 时为 app-release-unsigned.apk）、`lintDebug` 全模块 0 issue |
 | M0-04 数据层 | ✅ 完成 | `:core:model` + `:core:data`；单测 23 条（模型 7、序列化 9、仓库 7），22 通过 + 1 条 Windows 本机跳过（见「本机单测注意」，Linux CI 会运行）。覆盖默认值、字段名与 PRD 8.3 对齐、未知字段兼容、损坏 / 空文件回退默认并提示 |
-| M0-01 5 项 PoC | 🔄 进行中 | PoC 测试包 `:tools:poc` 就绪；小米机（Redmi 22081212C / HyperOS 3.0 / Android 15）已验证：触控穿透（单点）、桌面 / 应用 / 相机之上显示、旋转重居中、`specialUse` 前台服务（`types=0x40000000`）；待补：华为 / OPPO / vivo 设备、游戏内实测、折叠屏、录屏。详见 `docs/M0-01_PoC结论报告.md` |
+| M0-01 5 项 PoC | 🔄 进行中 | PoC 测试包 `:tools:poc` 就绪；小米机（Redmi 22081212C / HyperOS 3.0 / Android 15）已验证：触控穿透（单点）、桌面 / 应用 / 相机之上显示、隐藏 / 显示、旋转重居中、`specialUse` 前台服务（`types=0x40000000`）、灭屏 10 分 54 秒存活（默认设置、未加白名单）；待补：华为 / OPPO / vivo 设备、游戏内实测、折叠屏、录屏。详见 `docs/M0-01_PoC结论报告.md` |
