@@ -1,5 +1,6 @@
 package com.sightcraft.core.overlay
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -105,12 +106,12 @@ class OverlayController(context: Context) {
     }
 
     /**
-     * 更新悬浮小窗菜单里的「我的预设」列表与当前选中项（M2-02）。
-     * 服务运行中时同步刷新（菜单展开中会立即重绘）；未运行时为 no-op。
+     * 更新小窗菜单「我的预设」与通知栏的当前准星名（M2-02 / M2-03）。
+     * 服务运行中时同步刷新（菜单展开中会立即重绘，通知栏立即更新标题）；未运行时为 no-op。
      */
-    fun setMenuPresets(presets: List<OverlayPreset>, activePresetId: String?): Boolean {
+    fun setPresetFeed(feed: OverlayPresetFeed): Boolean {
         val service = OverlayService.activeInstance ?: return false
-        service.setMenuPresets(presets, activePresetId)
+        service.setPresetFeed(feed)
         return true
     }
 
@@ -121,8 +122,47 @@ class OverlayController(context: Context) {
         return true
     }
 
+    /** 操作反馈振动开关（M2-04，`AppSettings.hapticsEnabled`，默认开）；未运行时为 no-op，下次启动后由 App 侧重新推送。 */
+    fun setHapticsEnabled(enabled: Boolean): Boolean {
+        val service = OverlayService.activeInstance ?: return false
+        service.setHapticsEnabled(enabled)
+        return true
+    }
+
+    /**
+     * 通知栏入口是否可用（M2-03）：系统通知权限被拒（Android 13+ `POST_NOTIFICATIONS`）或
+     * 渠道「准星运行中」被用户关闭。此时前台服务与小窗照常运行，UI 应提示如何前往系统设置恢复。
+     */
+    fun notificationAccess(): NotificationAccess {
+        val manager = appContext.getSystemService(NotificationManager::class.java)
+            ?: return NotificationAccess.APP_BLOCKED
+        if (!manager.areNotificationsEnabled()) return NotificationAccess.APP_BLOCKED
+        val channel = manager.getNotificationChannel(OverlayService.CHANNEL_ID)
+        if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+            return NotificationAccess.CHANNEL_BLOCKED
+        }
+        return NotificationAccess.ENABLED
+    }
+
+    /** 系统「本应用通知设置」页（恢复通知权限 / 重新开启「准星运行中」渠道，M2-03）。 */
+    fun notificationSettingsIntent(): Intent =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+
     /** 停止悬浮准星：移除准星与小窗窗口并撤掉前台通知（FR-05-06 不残留）。 */
     fun stop() {
         appContext.stopService(Intent(appContext, OverlayService::class.java))
     }
+}
+
+/** 通知栏入口可用性（M2-03，PRD FR-02-05）。 */
+enum class NotificationAccess {
+    /** 通知权限与渠道都可用。 */
+    ENABLED,
+
+    /** 系统未授予通知权限（Android 13+ 拒绝 `POST_NOTIFICATIONS`，或用户在系统设置关闭了本应用通知）。 */
+    APP_BLOCKED,
+
+    /** 通知权限正常，但「准星运行中」渠道被用户关闭。 */
+    CHANNEL_BLOCKED,
 }

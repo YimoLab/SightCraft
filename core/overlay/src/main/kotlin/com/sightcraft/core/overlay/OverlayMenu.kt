@@ -14,6 +14,19 @@ data class OverlayPreset(
 )
 
 /**
+ * 小窗菜单与通知栏（M2-03）共用的预设资料：App 侧把「我的预设」（可切换）与当前生效预设推给运行中的服务。
+ *
+ * @property presets 可切换的「我的预设」（不含只读官方模板，按展示顺序；菜单取前 4 格，「下一套」按整表循环）
+ * @property activePresetId 当前生效预设 id（可为官方模板 id 或 null）
+ * @property activePresetName 当前生效预设名称（可为官方模板名称；通知栏标题直接展示它）
+ */
+data class OverlayPresetFeed(
+    val presets: List<OverlayPreset> = emptyList(),
+    val activePresetId: String? = null,
+    val activePresetName: String? = null,
+)
+
+/**
  * 悬浮小窗菜单里需要 App 侧落盘 / 响应的动作（M2-02）：
  * 服务本身已完成即时生效（隐藏 / 显示准星、切换预设、隐藏小窗、停止服务），
  * 事件经 [OverlayRuntime.menuEvents] 发给 App 进程内的持久化桥（[OverlayController.menuEvents]），

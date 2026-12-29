@@ -7,6 +7,8 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
+import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.ceil
@@ -35,6 +37,9 @@ internal sealed interface BallMenuAction {
  *
  * 5 秒无操作自动收起、点空白处收起由 [OverlayService] 负责（[onUserActivity] / [onOutsideTouch]）。
  * 本 View 只负责绘制与命中测试，触摸不消费外部事件（窗口 flag 为 NOT_FOCUSABLE + WATCH_OUTSIDE_TOUCH）。
+ *
+ * 操作反馈（M2-04，FR-02-07）：动作命中时按 [hapticsEnabled] 触发 View 级轻振动（`performHapticFeedback`，
+ * 不需要 VIBRATE 权限，遵守系统触感开关）；服务在动作生效后调用 [showStatus] 在「我的预设」行右侧显示 1.6 秒状态文案。
  */
 internal class BallMenuView(context: Context) : View(context) {
 
@@ -62,6 +67,9 @@ internal class BallMenuView(context: Context) : View(context) {
             invalidate()
         }
 
+    /** 操作反馈振动开关（M2-04）：由服务按 `AppSettings.hapticsEnabled` 注入，关闭后动作不触发振动。 */
+    var hapticsEnabled: Boolean = true
+
     var onAction: ((BallMenuAction) -> Unit)? = null
 
     /** 菜单内任意触摸（用于重置 5 秒自动收起计时）。 */
@@ -78,6 +86,7 @@ internal class BallMenuView(context: Context) : View(context) {
     private val titlePaint = textPaint(15f, Typeface.BOLD, COLOR_INK)
     private val labelPaint = textPaint(11f, Typeface.NORMAL, COLOR_MUTED)
     private val hintPaint = textPaint(10f, Typeface.NORMAL, COLOR_SUBTLE)
+    private val statusPaint = textPaint(10f, Typeface.BOLD, COLOR_ACCENT)
     private val btnPaint = textPaint(13f, Typeface.BOLD, COLOR_INK_2)
     private val btnActivePaint = textPaint(13f, Typeface.BOLD, COLOR_ACCENT)
     private val stopPaint = textPaint(13f, Typeface.BOLD, COLOR_DANGER)
@@ -104,9 +113,27 @@ internal class BallMenuView(context: Context) : View(context) {
     private var pad = 0f
 
     private val rect = RectF()
+    private var statusText: String? = null
+    private val clearStatus = Runnable {
+        statusText = null
+        invalidate()
+    }
 
     init {
         setWillNotDraw(false)
+    }
+
+    /** 显示 1.6 秒状态文案（M2-04）：替代「我的预设」行右侧的「点选即切换」提示，随后自动淡出。 */
+    fun showStatus(text: String) {
+        statusText = text
+        removeCallbacks(clearStatus)
+        postDelayed(clearStatus, STATUS_DURATION_MS)
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(clearStatus)
+        super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -201,9 +228,18 @@ internal class BallMenuView(context: Context) : View(context) {
         val labelCy = labelTop + labelH / 2f
         val labelBaseline = baselineFor(labelPaint, labelCy)
         canvas.drawText("我的预设", contentLeft, labelBaseline, labelPaint)
-        hintPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("点选即切换", contentRight, labelBaseline, hintPaint)
-        hintPaint.textAlign = Paint.Align.LEFT
+        val status = statusText
+        if (status != null) {
+            statusPaint.textAlign = Paint.Align.RIGHT
+            val maxWidth = (contentRight - contentLeft) - labelPaint.measureText("我的预设") - 12f * d
+            val shown = TextUtils.ellipsize(status, statusPaint, maxWidth.coerceAtLeast(0f), TextUtils.TruncateAt.END)
+            canvas.drawText(shown.toString(), contentRight, labelBaseline, statusPaint)
+            statusPaint.textAlign = Paint.Align.LEFT
+        } else {
+            hintPaint.textAlign = Paint.Align.RIGHT
+            canvas.drawText("点选即切换", contentRight, labelBaseline, hintPaint)
+            hintPaint.textAlign = Paint.Align.LEFT
+        }
         drawPresetStrip(canvas, contentLeft, contentRight, d)
 
         // 3. 动作网格
@@ -323,7 +359,15 @@ internal class BallMenuView(context: Context) : View(context) {
             MotionEvent.ACTION_UP -> {
                 onUserActivity?.invoke()
                 val action = hitTest(event.x, event.y)
-                if (action != null) onAction?.invoke(action)
+                if (action != null) {
+                    val hapticDone = if (hapticsEnabled) {
+                        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    } else {
+                        false
+                    }
+                    Log.i(TAG, "menu action=$action haptic=$hapticDone enabled=$hapticsEnabled")
+                    onAction?.invoke(action)
+                }
                 performClick()
                 return true
             }
@@ -352,6 +396,11 @@ internal class BallMenuView(context: Context) : View(context) {
     }
 
     companion object {
+        private const val TAG = "SightCraftOverlay"
+
+        /** M2-04：状态文案展示时长（ms）。 */
+        private const val STATUS_DURATION_MS = 1_600L
+
         /** 菜单宽度（dp）。 */
         const val WIDTH_DP = 300f
 

@@ -13,6 +13,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -54,6 +55,11 @@ import kotlin.math.roundToInt
  *   [OverlayRuntime.menuEvents] 通知 App 侧持久化桥；
  * - `ACTION_SCREEN_OFF` 暂停（隐藏两个窗口），`ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` 恢复；不持有 WakeLock；
  * - `onConfigurationChanged`（旋转 / 折叠 / 分辨率 / 密度变化）按当前 WindowMetrics 重算窗口尺寸与位置；
+ * - 常驻通知（M2-03，FR-02-05）：显示「当前准星名 · 运行中 / 已关闭」，提供 开关 / 下一套 / 打开 App 三个动作按钮
+ *   （通知与小窗菜单共用 [OverlayPresetFeed]；通知动作直接回到本服务的 `onStartCommand`，结果经
+ *   [OverlayRuntime.menuEvents] 写回 DataStore）；通知权限被拒时 `startForeground` 仍可运行，由 App 侧提示恢复入口；
+ * - 操作反馈（M2-04，FR-02-07）：小窗菜单每次动作按 `hapticsEnabled` 振动（View 级振动反馈，不需要 VIBRATE 权限），
+ *   菜单卡片右侧显示 1.6 秒状态文案；通知栏动作以通知标题 / 按钮文案即时更新作为状态反馈；
  * - 状态写入 [OverlayRuntime.status]；失败原因写入 `lastError`（不崩溃）。
  *
  * 进程模型：与 App 同进程，[OverlayController] 通过 [activeInstance] 直接驱动更新，避免 Intent 排队带来的额外时延。
@@ -96,14 +102,14 @@ class OverlayService : Service() {
     private var ballTouchDownY = 0f
     private var ballTapCandidate = false
 
-    // ---- M2-02 悬浮小窗菜单 ----
+    // ---- M2-02 悬浮小窗菜单 / M2-03 通知栏 / M2-04 操作反馈 ----
     private var menuView: BallMenuView? = null
     private var menuLayoutParams: WindowManager.LayoutParams? = null
     private var menuOpen = false
-    private var menuPresets: List<OverlayPreset> = emptyList()
-    private var menuActivePresetId: String? = null
+    private var presetFeed = OverlayPresetFeed()
     private var reticleVisible = true
     private var menuDismissedAt = 0L
+    private var hapticsEnabled = true
 
     private val menuAutoDismiss = Runnable {
         if (menuOpen) closeMenu("auto 5s idle")
@@ -147,20 +153,33 @@ class OverlayService : Service() {
         // 无论哪个分支都先进入前台：Android 8+ 由 startForegroundService 拉起的服务必须尽快 startForeground，
         // 即使随后因无内容立即 stopSelf，也要先满足该约束（onDestroy 会撤掉通知）。
         if (!inForeground) enterForeground()
-        if (intent?.action == ACTION_START) {
-            val content = intent.toContent()
-            if (content == null) {
-                Log.w(TAG, "start without valid content")
-                stopSelf()
-                return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_START -> {
+                val content = intent.toContent()
+                if (content == null) {
+                    Log.w(TAG, "start without valid content")
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                offsetXRatio = intent.getFloatExtra(EXTRA_OFFSET_X, 0f)
+                offsetYRatio = intent.getFloatExtra(EXTRA_OFFSET_Y, 0f)
+                ballConfig = intent.toBallConfig()
+                // ACTION_START 是一次显式开启：若准星此前被小窗菜单隐藏，重新显示（悬浮小窗保持运行）
+                reticleVisible = true
+                applyContent(content)
+                return START_STICKY
             }
-            offsetXRatio = intent.getFloatExtra(EXTRA_OFFSET_X, 0f)
-            offsetYRatio = intent.getFloatExtra(EXTRA_OFFSET_Y, 0f)
-            ballConfig = intent.toBallConfig()
-            // ACTION_START 是一次显式开启：若准星此前被小窗菜单隐藏，重新显示（悬浮小窗保持运行）
-            reticleVisible = true
-            applyContent(content)
-            return START_STICKY
+            ACTION_TOGGLE_RETICLE, ACTION_NEXT_PRESET -> {
+                // M2-03 通知栏动作按钮：通知只在服务运行中存在，正常情况下 lastContent 必有值；
+                // 若服务已被清理（残留的 PendingIntent 触发重建）则直接停止，不空转。
+                if (lastContent == null) {
+                    Log.w(TAG, "notification action ${intent.action} without content, stopping")
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                if (intent.action == ACTION_TOGGLE_RETICLE) onNotificationToggleReticle() else onNotificationNextPreset()
+                return START_STICKY
+            }
         }
         // 系统重建（START_STICKY 且 intent == null）：进程内仍持有最近内容则按原位置恢复，否则停止避免空转
         // （崩溃 / 被杀后的持久化恢复与频率限制属 M4-04）
@@ -260,8 +279,8 @@ class OverlayService : Service() {
         }
         lastContent = null
         reticleVisible = true
-        menuPresets = emptyList()
-        menuActivePresetId = null
+        presetFeed = OverlayPresetFeed()
+        hapticsEnabled = true
         if (activeInstance === this) activeInstance = null
         OverlayRuntime.update { OverlayStatus() }
         Log.i(TAG, "service destroyed, overlay removed")
@@ -328,6 +347,7 @@ class OverlayService : Service() {
                 menuOpen = menuOpen,
             )
         }
+        refreshNotification()
         Log.i(
             TAG,
             "update shape=${content.shape.wireName} size=${content.params.size} path=$path " +
@@ -911,18 +931,29 @@ class OverlayService : Service() {
     // M2-02 悬浮小窗菜单
     // ---------------------------------------------------------------------------------------------
 
-    /** 更新菜单里的「我的预设」与当前选中项（App 侧持久化桥 / 预设仓库变化时调用）。 */
-    internal fun setMenuPresets(presets: List<OverlayPreset>, activePresetId: String?) {
+    /** 更新小窗菜单「我的预设」与当前选中项、通知栏标题（M2-02 / M2-03；App 侧预设 / 状态变化时调用）。 */
+    internal fun setPresetFeed(feed: OverlayPresetFeed) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            mainHandler.post { setMenuPresets(presets, activePresetId) }
+            mainHandler.post { setPresetFeed(feed) }
             return
         }
-        menuPresets = presets
-        menuActivePresetId = activePresetId
+        presetFeed = feed
         menuView?.let { view ->
-            view.presets = presets
-            view.activePresetId = activePresetId
+            view.presets = feed.presets
+            view.activePresetId = feed.activePresetId
         }
+        refreshNotification()
+    }
+
+    /** 操作反馈振动开关（M2-04）：只影响悬浮小窗菜单的动作反馈，不影响通知栏动作。 */
+    internal fun setHapticsEnabled(enabled: Boolean) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setHapticsEnabled(enabled) }
+            return
+        }
+        hapticsEnabled = enabled
+        menuView?.hapticsEnabled = enabled
+        Log.i(TAG, "haptics enabled=$enabled")
     }
 
     /** 显示 / 隐藏准星（小窗菜单「显示准星」开关）：不停止服务、不隐藏小窗、不撤通知。 */
@@ -943,6 +974,7 @@ class OverlayService : Service() {
             view.reticleVisible = visible
             view.invalidate()
         }
+        refreshNotification()
         Log.i(TAG, "reticle visible=$visible")
     }
 
@@ -963,11 +995,12 @@ class OverlayService : Service() {
         val widthPx = BallMenuView.widthPx(d)
         val heightPx = BallMenuView.heightPx(d)
         val view = BallMenuView(this).apply {
-            presets = menuPresets
-            activePresetId = menuActivePresetId
+            presets = presetFeed.presets
+            activePresetId = presetFeed.activePresetId
             // 显式限定外层 Service 字段：apply 接收者同名属性会遮蔽 Service 属性
             reticleVisible = this@OverlayService.reticleVisible
             positionAdjusting = this@OverlayService.positionAdjusting
+            hapticsEnabled = this@OverlayService.hapticsEnabled
             onAction = ::onMenuAction
             onUserActivity = ::resetMenuAutoDismiss
             onOutsideTouch = ::onMenuOutsideTouch
@@ -1010,7 +1043,7 @@ class OverlayService : Service() {
         resetMenuAutoDismiss()
         Log.i(
             TAG,
-            "menu opened x=${lp.x} y=${lp.y} size=[${lp.width},${lp.height}] presets=${menuPresets.size}",
+            "menu opened x=${lp.x} y=${lp.y} size=[${lp.width},${lp.height}] presets=${presetFeed.presets.size}",
         )
     }
 
@@ -1051,20 +1084,26 @@ class OverlayService : Service() {
                 val next = !reticleVisible
                 setReticleVisible(next)
                 OverlayRuntime.emitMenuEvent(OverlayMenuEvent.ReticleVisibilityChanged(next))
+                menuView?.showStatus(if (next) "已显示准星" else "已关闭准星")
                 Log.i(TAG, "menu toggle reticle -> $next")
             }
-            is BallMenuAction.SelectPreset -> selectMenuPreset(action.presetId)
+            is BallMenuAction.SelectPreset -> {
+                val preset = selectPreset(action.presetId)
+                if (preset != null) menuView?.showStatus("已切换 · ${preset.name}")
+            }
             BallMenuAction.EditCurrent -> {
                 closeMenu("edit")
                 launchApp(openEditor = true)
             }
             BallMenuAction.TogglePositionAdjust -> {
                 setPositionAdjustMode(!positionAdjusting)
+                menuView?.showStatus(if (positionAdjusting) "已进入位置调整" else "已退出位置调整")
                 resetMenuAutoDismiss()
                 Log.i(TAG, "menu position adjust -> $positionAdjusting")
             }
             BallMenuAction.Recenter -> {
                 recenter()
+                menuView?.showStatus("已归中")
                 resetMenuAutoDismiss()
             }
             BallMenuAction.OpenApp -> {
@@ -1086,17 +1125,22 @@ class OverlayService : Service() {
         }
     }
 
-    /** 横向预设列表点选：实时切换准星内容（只重绘窗口），菜单保持在原位并高亮新选中项。 */
-    private fun selectMenuPreset(presetId: String) {
-        val preset = menuPresets.firstOrNull { it.id == presetId } ?: return
-        menuActivePresetId = preset.id
+    /**
+     * 切换当前预设（小窗菜单点选 / 通知栏「下一套」共用，M2-02 / M2-03）：
+     * 实时切换准星内容（只重绘窗口）、同步菜单高亮与通知栏标题，并发出 [OverlayMenuEvent.PresetSelected] 供 App 侧落盘。
+     */
+    private fun selectPreset(presetId: String): OverlayPreset? {
+        val preset = presetFeed.presets.firstOrNull { it.id == presetId } ?: return null
+        presetFeed = presetFeed.copy(activePresetId = preset.id, activePresetName = preset.name)
         menuView?.let { view ->
             view.activePresetId = preset.id
             view.invalidate()
         }
         applyContent(preset.content)
         OverlayRuntime.emitMenuEvent(OverlayMenuEvent.PresetSelected(preset.id))
-        Log.i(TAG, "menu preset selected id=${preset.id} name=${preset.name}")
+        refreshNotification()
+        Log.i(TAG, "preset selected id=${preset.id} name=${preset.name} from=${if (menuOpen) "menu" else "notification"}")
+        return preset
     }
 
     /** 从悬浮层打开 App（同进程直接拉起 MainActivity）；[openEditor] 时携带路由 extra 直达编辑页。 */
@@ -1135,11 +1179,12 @@ class OverlayService : Service() {
             if (!paused) ball.invalidate()
         }
         OverlayRuntime.update { it.copy(paused = paused) }
+        refreshNotification()
         Log.i(TAG, if (paused) "paused (screen off)" else "resumed (screen on)")
     }
 
     // ---------------------------------------------------------------------------------------------
-    // 前台服务与通知（M1-03）
+    // 前台服务与通知（M1-03 / M2-03）
     // ---------------------------------------------------------------------------------------------
 
     private fun enterForeground() {
@@ -1151,6 +1196,14 @@ class OverlayService : Service() {
         }
         inForeground = true
         Log.i(TAG, "entered foreground")
+    }
+
+    /** 运行中刷新常驻通知（M2-03）：状态 / 预设名 / 显隐变化后由服务内部调用；低优先级 + onlyAlertOnce，静默更新。 */
+    private fun refreshNotification() {
+        if (!inForeground) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        runCatching { manager.notify(NOTIFICATION_ID, buildNotification()) }
+            .onFailure { Log.w(TAG, "notify failed", it) }
     }
 
     private fun ensureChannel() {
@@ -1166,21 +1219,84 @@ class OverlayService : Service() {
         Log.i(TAG, "notification channel created: $CHANNEL_ID")
     }
 
+    private fun serviceActionIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(this, OverlayService::class.java).setAction(action)
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /**
+     * 常驻通知（M2-03，FR-02-05，D9）：标题「当前准星名 · 运行中 / 已关闭」，正文随显隐 / 锁屏暂停变化；
+     * 动作按钮：开关（关闭准星 / 开启准星）、下一套（我的预设循环）、打开 App。点击通知本体同样打开 App。
+     */
     private fun buildNotification(): Notification {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.let {
-            PendingIntent.getActivity(this, 0, it, flags)
+            PendingIntent.getActivity(this, REQUEST_CODE_OPEN_APP, it, flags)
         }
-        return Notification.Builder(this, CHANNEL_ID)
+        val name = OverlayNotification.displayName(presetFeed)
+        val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_crosshair)
-            .setContentTitle("准星运行中")
-            .setContentText("悬浮准星正在显示，点击返回准星工坊")
+            .setContentTitle(OverlayNotification.title(name, reticleVisible))
+            .setContentText(OverlayNotification.body(reticleVisible, screenPaused))
             .setOngoing(true)
             .setShowWhen(false)
             .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_SERVICE)
-            .apply { if (launchIntent != null) setContentIntent(launchIntent) }
-            .build()
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_notif_toggle),
+                    OverlayNotification.toggleActionLabel(reticleVisible),
+                    serviceActionIntent(ACTION_TOGGLE_RETICLE, REQUEST_CODE_TOGGLE),
+                ).build(),
+            )
+        if (presetFeed.presets.isNotEmpty()) {
+            builder.addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_notif_next),
+                    OverlayNotification.ACTION_NEXT_LABEL,
+                    serviceActionIntent(ACTION_NEXT_PRESET, REQUEST_CODE_NEXT),
+                ).build(),
+            )
+        }
+        if (launchIntent != null) {
+            builder.setContentIntent(launchIntent)
+            builder.addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_notif_open),
+                    OverlayNotification.ACTION_OPEN_APP_LABEL,
+                    launchIntent,
+                ).build(),
+            )
+        }
+        return builder.build()
+    }
+
+    // ---- M2-03 通知栏动作（经 PendingIntent.getService 回到主线程 onStartCommand） ----
+
+    /** 通知栏「开关」：等同小窗菜单「显示准星」开关（只切换准星显隐，服务 / 小窗 / 通知保持）。 */
+    private fun onNotificationToggleReticle() {
+        val next = !reticleVisible
+        setReticleVisible(next)
+        OverlayRuntime.emitMenuEvent(OverlayMenuEvent.ReticleVisibilityChanged(next))
+        refreshNotification()
+        Log.i(TAG, "notification toggle reticle -> $next")
+    }
+
+    /** 通知栏「下一套」：按「我的预设」顺序循环切换，实时更新准星、菜单高亮、通知标题并发出落盘事件。 */
+    private fun onNotificationNextPreset() {
+        val next = OverlayNotification.nextPreset(presetFeed.presets, presetFeed.activePresetId)
+        if (next == null) {
+            Log.i(TAG, "notification next preset ignored: no presets")
+            return
+        }
+        selectPreset(next.id)
+        Log.i(TAG, "notification next preset -> id=${next.id} name=${next.name}")
     }
 
     companion object {
@@ -1238,6 +1354,14 @@ class OverlayService : Service() {
         /** 悬浮小窗「编辑当前准星」/ 打开 App 拉起 MainActivity 时的路由 extra 与取值。 */
         const val EXTRA_OPEN_ROUTE = "com.sightcraft.core.overlay.extra.OPEN_ROUTE"
         const val ROUTE_EDITOR = "editor"
+
+        /** M2-03 通知栏动作：开关（显示 / 隐藏准星）与下一套预设（服务自己处理，不经过 App UI）。 */
+        const val ACTION_TOGGLE_RETICLE = "com.sightcraft.core.overlay.action.TOGGLE_RETICLE"
+        const val ACTION_NEXT_PRESET = "com.sightcraft.core.overlay.action.NEXT_PRESET"
+
+        private const val REQUEST_CODE_TOGGLE = 1
+        private const val REQUEST_CODE_NEXT = 2
+        private const val REQUEST_CODE_OPEN_APP = 3
 
         private const val EXTRA_SHAPE = "shape"
         private const val EXTRA_COLOR = "color"
