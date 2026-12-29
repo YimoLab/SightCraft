@@ -13,6 +13,7 @@
 | W2 开发记录 | `docs/W2_开发记录.md` | M0-03 / M1-01 / M3-03 的口径、公式、用例与遗留 |
 | W3 开发记录 | `docs/W3_开发记录.md` | M1-02 / M1-03 / M1-04 的窗口参数、定位数学、服务与更新管线、权限变更、G2 真机验证记录 |
 | W4 开发记录 | `docs/W4_开发记录.md` | M1-05 位置调整、M2-01 悬浮小窗、M3-01 预设仓库、M3-06 草稿的规则与真机验证记录 |
+| W5 开发记录 | `docs/W5_开发记录.md` | M3-02 内置模板首装、M2-02 悬浮小窗菜单、M3-04 准星码导出页、M3-07 分享卡片、埋点；G3 真机验证记录与遗留 |
 | M0-01 PoC 结论 | `docs/M0-01_PoC结论报告.md` | 5 项 PoC 结论与小米机实测记录 |
 
 冲突裁决：视觉 / 文案 / 交互以 `design/` + `tokens.css` 为准；版本归属（MVP / V1 / V2）以 PRD v1.1 + 计划 v1.2 为准。
@@ -21,11 +22,11 @@
 
 | 模块 | 类型 | 职责 | 对应任务 |
 |---|---|---|---|
-| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、导航装配；首页原型（`home/`，W3 起由 `HomeRoute` 开关 / 快捷预设驱动真实悬浮准星，W4 起落盘位置与小窗配置）；`overlay/` 映射与提交落盘；`presets/` 预设应用动作；debug 专属 G2 / W4 验证面板（`src/debug`） | M0-02、M0-03、M1-02 ~ M1-05、M2-01、M3-01、M3-06 |
-| `:core:model` | Kotlin/JVM | 领域模型：`Preset` / `ReticleParams` / `ReticleShape` / `BallSize` / `PresetDraft` / `OverlayState` / `AppSettings`、取值范围与色板（纯 Kotlin，单测最快） | M0-04、M2-01、M3-06 |
-| `:core:data` | Android Library | DataStore + kotlinx.serialization：`PersistedState`、`StateRepository`、读取失败回退默认并提示；`PresetRepository`（CRUD / 3 套上限 / 排序，M3-01）、`DraftRepository`（M3-06）；`codec`：准星码 CrossCode 编解码（CRC16-CCITT + Base64URL） | M0-04、M3-01、M3-03、M3-06 |
-| `:core:designsystem` | Android Library (Compose) | `tokens.css` → Compose 深浅色 Theme（颜色 / 字体 / 圆角 / 间距 / 动效）、38+1 个 Vector 图标、`Sc*` 基础组件 15 个 | M0-03 |
-| `:core:overlay` | Android Library | 悬浮准星引擎：`CrosshairRenderer`（7 形状纯几何 + Canvas，M1-01）、`OverlayWindowLayout`（尺寸 / 居中 / 安全区 / 偏移 / 小窗位置与吸边数学）、`CrosshairOverlayView`（含调整模式引导环与触摸）、`FloatingBallView`（M2-01 小窗：三档尺寸 / 锁定徽标 / 静置变淡）、`OverlayService`（specialUse 前台服务 + 准星窗口 + 小窗窗口 + 更新管线，M1-02 ~ M1-05、M2-01）、`OverlayController` / `OverlayRuntime` | E1（W2–W4） |
+| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、路由（首页 / 准星码 / 编辑当前准星）；首页原型（`home/`，W3 起由 `HomeRoute` 开关 / 快捷预设驱动真实悬浮准星，W4 起落盘位置与小窗配置，W5 起快捷预设来自 `PresetRepository`）；`overlay/` 映射与进程级提交落盘；`presets/` 预设应用动作；`code/` 准星码导出页（M3-04）；`share/` 分享卡片渲染与保存 / 分享（M3-07）；`editor/` 编辑过渡页；`analytics/` 内存 + 日志埋点；debug 专属 G2 / W4 验证面板（`src/debug`） | M0-02、M0-03、M1-02 ~ M1-05、M2-01、M2-02、M3-01、M3-02、M3-04、M3-06、M3-07 |
+| `:core:model` | Kotlin/JVM | 领域模型：`Preset` / `ReticleParams` / `ReticleShape`（含 `label`）/ `BallSize` / `PresetDraft` / `OverlayState` / `AppSettings`、取值范围与色板、`BuiltinTemplates`（12 套官方模板 + 3 套首装推荐，M3-02）（纯 Kotlin，单测最快） | M0-04、M2-01、M3-02、M3-06 |
+| `:core:data` | Android Library | DataStore + kotlinx.serialization：`PersistedState`（含 `seedVersion`）、`StateRepository`、读取失败回退默认并提示；`PresetRepository`（CRUD / 3 套上限 / 排序，M3-01）、`DraftRepository`（M3-06）、`PresetSeeder`（首装幂等写入，M3-02）；`codec`：CrossCode 编解码（M3-03）与 `QrCodeEncoder`（ZXing Core 离线二维码，M3-04） | M0-04、M3-01、M3-02、M3-03、M3-04、M3-06 |
+| `:core:designsystem` | Android Library (Compose) | `tokens.css` → Compose 深浅色 Theme（颜色 / 字体 / 圆角 / 间距 / 动效）、38+1 个 Vector 图标、`Sc*` 基础组件 15 个（`ScBottomSheet` 支持 `skipPartiallyExpanded`） | M0-03 |
+| `:core:overlay` | Android Library | 悬浮准星引擎：`CrosshairRenderer`（7 形状纯几何 + Canvas，M1-01）、`OverlayWindowLayout`（尺寸 / 居中 / 安全区 / 偏移 / 小窗位置与吸边 / 菜单定位数学）、`CrosshairOverlayView`（含调整模式引导环与触摸）、`FloatingBallView`（M2-01 小窗：三档尺寸 / 锁定徽标 / 静置变淡）、`BallMenuView` + `OverlayMenu`（M2-02 小窗菜单：显示准星开关 / 我的预设即点即换 / 编辑 / 位置调整 / 打开 App / 隐藏小窗 / 归中 / 停止）、`OverlayService`（specialUse 前台服务 + 准星窗口 + 小窗窗口 + 菜单窗口 + 更新管线）、`OverlayController` / `OverlayRuntime` | E1 / E2（W2–W5） |
 | `:feature:editor` | Android Library (Compose) | 准星编辑页 P05 | M5-03（W9） |
 | `:feature:presets` | Android Library (Compose) | 准星库 / 官方模板 P04 | M5-02（W8） |
 | `:tools:poc` | Android Application（PoC 测试包） | M0-01 PoC 实验室（`com.sightcraft.poc`）：悬浮准星、旋转重居中、specialUse 前台服务心跳、触摸穿透计数区、日志；独立包名，**不进入 `:app` 正式包与正式 Manifest** | M0-01 |
@@ -89,7 +90,7 @@ repository.storageNotice.collect { notice -> if (notice != null) { /* 提示用�
 
 - 存储文件：`files/datastore/sightcraft_state.json`（`encodeDefaults = true`、`ignoreUnknownKeys = true`）。
 - 文件损坏 / 无法解析：自动替换为默认状态并发出 `StorageNotice.FallbackToDefaults`，不崩溃。
-- 预设 CRUD、免费 3 套上限、排序等业务规则由 `PresetRepository`（M3-01，W4）在 `StateRepository` 之上实现，见下文「预设仓库与草稿用法」。
+- 预设 CRUD、免费 3 套上限、排序等业务规则由 `PresetRepository`（M3-01，W4）在 `StateRepository` 之上实现，见下文「预设仓库与草稿用法」；内置模板首装写入由 `PresetSeeder`（M3-02，W5）在应用启动时完成，见「内置模板与首装写入」。
 
 ## 设计系统用法（M0-03）
 
@@ -107,7 +108,7 @@ SightCraftTheme(darkTheme = true) {            // 默认深色；false 走 token
 
 - 令牌唯一来源 `design/tokens.css`（D3）；页面边距 20dp（`SightCraftSpacing.pad`，PRD 写 16dp 但设计稿为 20px，按 D3 取 20）。
 - 组件清单与视觉口径见 `docs/W2_开发记录.md`；图标 `SightCraftIcons` 由 `design/icons.svg` 生成（24dp 网格 Vector，`ScIcon` 以 `tint` 着色）。
-- 首页原型 `com.sightcraft.app.home.HomeContent`（状态无关）+ `HomeRoute`（接线 `StateRepository` 与 `OverlayController`）为 W2 / W3 验收页（`design/home.html` → Compose），后续由 M5-01 正式首页替换；快捷预设 `QuickPresets`（`HomePresets.kt`）暂为内置，M3-02（W5，首装写入 3 推荐 + 12 官方模板）起由数据层内置预设替代。
+- 首页原型 `com.sightcraft.app.home.HomeContent`（状态无关）+ `HomeRoute`（接线 `StateRepository` / `PresetRepository` 与 `OverlayController`）为 W2 / W3 验收页（`design/home.html` → Compose），后续由 M5-01 正式首页替换；W5 起快捷预设由 `PresetRepository` 中「我的预设」（首装 3 套推荐 + 用户自定义，不含官方只读模板）驱动，`HomePresets.kt` 只保留映射与 `RecommendedHomePresets` 占位（首装写入完成前使用同一组参数）。
 
 ## 准星渲染用法（M1-01）
 
@@ -123,12 +124,12 @@ CrosshairRenderer.draw(canvas, geometry, params, centerX = w / 2f, centerY = h /
 
 - `size` = 整体外接尺寸（含描边），彩色层外接半宽 `max(0.5, size/2 − outline)`；`gap` = 中心留空半径占彩色外接半宽的比例；`outline` 由彩色图元外扩（点 +o、环 / 线描边 +2o）；`rotation` 在 `draw` 中生效，`animation` 属 V1 未实现。各形状公式见 `docs/W2_开发记录.md`。
 
-## 悬浮准星服务用法（M1-02 ~ M1-05、M2-01，W3–W4）
+## 悬浮准星服务用法（M1-02 ~ M1-05、M2-01、M2-02，W3–W5）
 
 ```kotlin
 // AppContainer 中持有唯一入口（与 OverlayService 同进程）
 val controller: OverlayController = OverlayController(appContext)
-val status: StateFlow<OverlayStatus> = controller.status   // running / paused / lastError / 时延 / 窗口位置 / 偏移比例 / 小窗状态与提交序号
+val status: StateFlow<OverlayStatus> = controller.status   // running / paused / lastError / 时延 / 窗口位置 / 偏移比例 / 小窗状态与提交序号 / reticleVisible / menuOpen
 
 // 开启（首帧形状 + 全部参数 + 偏移比例 + 小窗配置随 Intent 传入）；更新；停止
 controller.start(
@@ -149,9 +150,18 @@ controller.setBallSize(BallSize.LARGE)
 controller.setBallLocked(true)
 controller.setBallPosition(0.38f, -0.96f)
 
+// 小窗菜单（M2-02）：推送「我的预设」列表与当前选中项（服务每次启动 / 重建后需重推）；切换准星显隐（不停止服务 / 小窗）
+controller.setMenuPresets(listOf(OverlayPreset(id, name, OverlayContent(shape, params))), activePresetId)
+controller.setReticleVisible(false)
+controller.menuEvents.collect { event -> /* ReticleVisibilityChanged / PresetSelected / BallHidden / StopRequested → 写回 DataStore */ }
+
 // 权限：SYSTEM_ALERT_WINDOW 需用户授权，缺失时跳系统页
 if (!controller.canDrawOverlays()) startActivity(controller.overlayPermissionIntent())
 ```
+
+- 提交落盘（M1-05 / M2-01，W5 起进程级）：`AppContainer` 启动 `appScope.launchOverlayCommitPersistence(stateRepository, controller)`，观察到 `offsetCommitSeq` / `ballCommitSeq` 变化即把量化后的比例写回 `OverlayState`（`offsetXRatio / offsetYRatio / ballX / ballY`），任意页面与后台均生效；`AppContainer` 另有一次性冷启动对账（`state.first()` 后若 `enabled && !running` 归位 `false`）。
+- 小窗菜单（M2-02）：`BallMenuView` 自绘 300dp × 318dp 半透明卡片（显示准星开关、横向「我的预设」最多 4 套即点即换、编辑当前准星、位置调整 / 退出位置调整、打开 App、隐藏悬浮小窗、位置调整中显示归中、停止准星）；独立 overlay 窗口（`FLAG_NOT_FOCUSABLE | LAYOUT_IN_SCREEN | HARDWARE_ACCELERATED | WATCH_OUTSIDE_TOUCH`，不抢焦点、点外部继续穿透下层）；`OverlayWindowLayout.menuPosition` 水平对齐小窗中心、优先放小窗上方、放不下翻到下方、夹进安全区；菜单内任意触摸重置 5 秒自动收起；点菜单外空白 = `ACTION_OUTSIDE` 收起（小窗上 300ms 防重开）；拖动小窗（超过触控 slop 且未锁定）开始即收起菜单；旋转时跟随小窗重排；灭屏 / 停止 / 销毁均收起。小窗被隐藏（`ballVisible = false`）后重启服务不再显示，恢复入口待 M5-06 快捷控制页 / M5-04 设置（内部验证可用 `W4DebugActivity` 开关）。
+- `:app` `AppContainer` 的进程级协程：首装写入（`PresetSeeder`）、菜单预设推送（`presetRepository.presets` + `state.overlay.activePresetId` + `status.running` false→true 重推）、菜单事件落盘（`enabled / activePresetId / ballVisible`）、提交落盘、冷启动对账。
 
 - 准星窗口：`TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_FOCUSABLE | NOT_TOUCHABLE | LAYOUT_IN_SCREEN | HARDWARE_ACCELERATED`，`gravity = TOP or START`，边长 `ceil((2 × geometry.halfExtentDp + 4dp) × density)`（包围盒 + 抗锯齿留白，不铺满）。
 - 定位（`OverlayWindowLayout`，纯 Kotlin）：默认锚点 = `WindowMetrics.bounds` 几何中心；偏移 × 最短边比例；窗口中心优先夹在安全区（系统栏 + `displayCutout` inset）内，安全区放不下时退回显示区域。`onConfigurationChanged` 重新计算尺寸与位置（不重建窗口）。
@@ -212,17 +222,72 @@ when (val result = CrossCode.decode(pastedText)) {
 
 - 编码端 `require` 合法名称（1–16 字）与参数范围；解码端 `p` / `pos` 可缺省取默认值、未知字段忽略、`v > 1` 标记 `newerVersion`、`v < 1` 拒绝；v1 码不含 `rotation` / `animation`。
 
+## 内置模板与首装写入（M3-02，W5）
+
+```kotlin
+// :core:model —— 12 套官方模板（isBuiltin，只读）+ 3 套首装推荐（PRD 15.1）
+BuiltinTemplates.official      // 手游 6 / 端游 4 / 双端 2，PRO 标记 5 套（MVP 不拦截）
+BuiltinTemplates.recommended   // recommend-dot-ring / recommend-cross / recommend-ring
+BuiltinTemplates.find(id) ?: BuiltinTemplates.findByName(name)   // 取模板描述 / 参数
+ReticleShape.DOT_RING.label    // 点 + 环（菜单 / 卡片共用中文名）
+
+// :core:data —— AppContainer 启动时调用（幂等：仅 seedVersion < SEED_VERSION 时写一次）
+PresetSeeder(stateRepository).seedIfNeeded()
+```
+
+- `PersistedState.seedVersion`（默认 0，schemaVersion 仍 1）：写入一次后即置为 `BuiltinTemplates.SEED_VERSION`（1），之后删除 / 修改推荐预设不会在下次启动被写回；`activePresetId` 为空时默认指向「红点圈」（`recommend-dot-ring`）。
+- 推荐 3 套是「我的预设」（`isBuiltin = false`，可编辑、占免费 3 套上限）；官方 12 套为只读模板（`isBuiltin = true`，不计上限）。模板名称 / 分类 / 平台 / 大小来自设计稿，粗细 / 描边 / 留空为按图形比例的占位参数（Q2 待产品正式内容替换 `BuiltinTemplates.kt`）。
+
+## 准星码导出页、二维码与分享卡片（M3-04 / M3-07，W5）
+
+```kotlin
+// 二维码离线生成（:core:data codec/QrCodeEncoder，ZXing Core 3.4.1，纠错 M，静区 4 模块，模块整数对齐）
+val qr: Matrix? = QrCodeEncoder.encode(text = crossCode, sizePx = 512)   // ARGB 像素矩阵；空串 / 超容量返回 null
+
+// 分享卡片（:app share/ShareCardRenderer，Canvas 1080×1350）
+val bitmap = ShareCardRenderer.render(
+    ShareCardRenderer.Input(presetName, shape, params, subtitle = "点 + 环 · 竞技通用", code, serial = "NO. 3187", badge = "预设 01"),
+)
+// 保存（API 29+ MediaStore → Pictures/SightCraft，无存储 / 媒体权限；API 26–28 存应用专属 Pictures 目录）
+val save = ShareCardStore.saveToGallery(context, bitmap, ShareCardStore.fileName(name, now))
+// 系统分享（FileProvider cacheDir/share → ACTION_SEND + createChooser）
+context.startActivity(ShareCardStore.shareIntent(context, ShareCardStore.writeShareFile(context, bitmap, fileName)))
+```
+
+- 导出页（`com.sightcraft.app.code.CodeExportRoute`）：首页右上角二维码按钮进入；票券式准星码卡片（渐变 + 橙色柔光 + 虚线缺口票根）+ 188dp 二维码 + `CrossCode` 文本 + 「复制准星码」（ClipboardManager）+ 「分享卡片」（后台生成 → `ScBottomSheet(skipPartiallyExpanded = true)` 预览 → 保存图片 / 系统分享）；底部「导入准星码」Tab 为 M3-05（W6）占位。票券编号 `NO. xxxx` = `CRC16-CCITT(code UTF-8) % 10000`，同一码值稳定。
+- 分享卡片水印固定开启（`watermark = false` 为 V1 Pro 去水印预留）。Android 8–9 无存储权限，卡片存到 `getExternalFilesDir(Pictures)/SightCraft`，弹层提示实际路径。
+- 新增依赖 `com.google.zxing:core:3.4.1`（PRD 8.1 指定「二维码 ZXing Core（离线生成与识别）」；纯 Java、离线、无权限）；Manifest 新增 `androidx.core.content.FileProvider`（`${applicationId}.fileprovider`，`exported=false`，`res/xml/file_paths.xml` 仅暴露 `cache/share/`）。**不新增任何权限**。
+- 埋点（`com.sightcraft.app.analytics.Analytics`，D8 待拍板）：仅内存环形缓冲（50 条）+ logcat `SightCraftAnalytics`，不落盘不联网。`preset_export { method = qr | copy | share, result = ok | fail }`。
+
+## 导航与编辑过渡页（W5）
+
+- `MainActivity` 路由：`AppRoute.Home / Code / Editor` + `BackHandler`；`MainActivity` 为 `singleTop`，`onNewIntent` / `onCreate` 解析 `OverlayService.EXTRA_OPEN_ROUTE`（`editor` → 编辑当前准星，其它 → 首页），供小窗菜单「编辑当前准星」「打开 App」直达。
+- `com.sightcraft.app.editor.EditorStubScreen`：当前准星 1:1 实际大小预览 + 名称 / 描述 / 参数只读摘要 + 位置调整（进入 / 退出）与归中按钮 + 「完整编辑器开发中」说明；正式编辑页在 M5-03（W9）。
+
 ## 红线（改代码前先读）
 
 - 不读取 / 注入 / 修改游戏内存、文件、进程；不截屏录屏、不做图像识别；不模拟点击 / 按键 / 手势；不提供自瞄、透视、压枪宏、无后坐力；不 root / 越狱 / Hook。
 - 不申请：无障碍服务、设备管理员、MediaProjection、读取应用列表、麦克风、位置、通讯录、短信、通话记录。CAMERA 仅「扫码导入准星码」时按需申请、可拒绝（D2）；相册识别用系统 Photo Picker。
-- `app/src/main/AndroidManifest.xml` 当前仅声明 W3（M1-02 / M1-03）按 PRD 6.3 回写版新增的 4 项权限：`SYSTEM_ALERT_WINDOW`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`（悬浮准星的前台服务与常驻通知）；新增权限或 SDK 需产品 + 研发负责人双签，并同步更新 PRD 6.3 权限表、隐私政策与 AC-10（本批 4 项对应的隐私政策 / AC-10 回写待办见 `docs/W3_开发记录.md` §5）。服务 `OverlayService` 声明在 `:core:overlay` Manifest（`exported=false`，`foregroundServiceType="specialUse"` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）。
+- `app/src/main/AndroidManifest.xml` 当前仅声明 W3（M1-02 / M1-03）按 PRD 6.3 回写版新增的 4 项权限：`SYSTEM_ALERT_WINDOW`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`（悬浮准星的前台服务与常驻通知）；W5 未新增权限，仅新增 `androidx.core.content.FileProvider`（`exported=false`，`cache/share/`）与依赖 `com.google.zxing:core:3.4.1`（PRD 8.1 指定，纯 Java / 离线 / 无权限，需按「新增权限或 SDK 双签」流程补记一笔）。新增权限或 SDK 需产品 + 研发负责人双签，并同步更新 PRD 6.3 权限表、隐私政策与 AC-10（本批 4 项对应的隐私政策 / AC-10 回写待办见 `docs/W3_开发记录.md` §5）。服务 `OverlayService` 声明在 `:core:overlay` Manifest（`exported=false`，`foregroundServiceType="specialUse"` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）。
 - 说明：debug APK 的 merged manifest 会由 `androidx.core` 自动注入一条 `com.sightcraft.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（应用自签名的 signature 级权限，供 `registerReceiver(RECEIVER_NOT_EXPORTED)` 在 Android 13 以下使用），**不是系统权限、不涉及用户授权**；AC-10 的 Manifest 核查以此口径为准。
 - 全部能力仅限：视觉覆盖（悬浮窗）+ 独立训练（App 内小游戏）+ 本地离线计算与分享。
 
 ## 许可证
 
 本项目为 **YimoLab 的专有财产，保留所有权利**（详见根目录 `LICENSE`）。未经书面许可，不得复制、分发、修改或用于商业用途；仓库公开展示不构成任何许可。
+
+## W5 进度（2026-12-29）
+
+| 任务 | 状态 | 说明 |
+|---|---|---|
+| M3-02 官方模板与首装写入 | ✅ 完成 | `:core:model` `BuiltinTemplates`（12 套官方：手游 6 / 端游 4 / 双端 2、PRO 5；3 套推荐 = PRD 15.1）+ `ReticleShape.label`；`:core:data` `PresetSeeder` + `PersistedState.seedVersion`（一次原子、幂等写入，活跃预设为空时指向红点圈）；首页快捷预设改由 `PresetRepository` 驱动；真机冷启动验证 3 + 12 写入 |
+| M2-02 悬浮小窗菜单 | ✅ 完成 | `:core:overlay` `OverlayMenu` / `BallMenuView`（300×318dp 自绘半透明卡片：显示准星开关、我的预设 ≤4 套即点即换、编辑当前准星、位置调整 / 退出、打开 App、隐藏悬浮小窗、归中、停止准星）/ `OverlayService` 菜单窗口（不抢焦点、外部点击穿透并收起、5 秒无操作收起、旋转重排）/ `OverlayWindowLayout.menuPosition`（6 条单测）/ `OverlayController.setMenuPresets / setReticleVisible / menuEvents`；`:app` `AppContainer` 预设推送 + 事件落盘 + 定位调整 / 小窗提交落盘与冷启动对账改进程级；真机验证展开放置、切换、显隐、各动作、收起、锁定、旋转全部通过 |
+| M3-04 准星码导出页 | ✅ 完成 | `:core:data` `QrCodeEncoder`（ZXing Core 3.4.1，纠错 M、静区 4 模块、整数倍模块两遍渲染；5 条单测含 PRD 样例与中文名往返）；`:app` `CodeExportScreen`（票券式卡片 + 二维码 + CrossCode + 复制 + 分享卡片入口；导入 Tab 占位）；真机走查 + 埋点 `qr / copy / share` |
+| M3-07 分享卡片 | ✅ 完成 | `:app` `ShareCardRenderer`（Canvas 1080×1350：品牌头 / 编号 / 预设徽标 / 准星舞台 / 名称副标题 / 标签 / 二维码 / 文案 / 折行 CrossCode / 水印）；`ShareCardStore`（API 29+ MediaStore 保存无权限、API 26–28 应用专属目录；FileProvider 系统分享）+ `file_paths.xml` + Manifest `<provider>`；真机验证保存 1080×1350 到 `Pictures/SightCraft`、系统分享面板打开 |
+| 导航 / 编辑过渡页 / 埋点 | ✅ 完成 | `MainActivity` 路由（首页 / 准星码 / 编辑当前准星）+ `singleTop` + `EXTRA_OPEN_ROUTE`；`EditorStubScreen`（1:1 预览 + 位置调整 / 归中）；`Analytics`（内存 + logcat，D8 待拍板） |
+| G3 真机验收 | ✅（小米机） | 小窗菜单切换预设 / 准星码导出（文本 + 二维码）/ 分享卡片保存与系统分享全部通过，记录见 `docs/W5_开发记录.md` §8；验证后设备已清理回空白状态。遗留：「隐藏悬浮小窗」恢复入口待 M5-06 / M5-04；模板正式参数 Q2 待产品 |
+
+详见 `docs/W5_开发记录.md`（单测 151 条：模型 16 / 数据 78（1 条 Windows 跳过）/ overlay 57；真机验证记录、发现并修复的问题与遗留）。下一步 W6：M2-03 通知栏常驻通知与操作、M2-04 操作反馈、M3-05 导入准星码（粘贴 / 扫码 / 相册 / 预览）、M5-07 5 Tab 占位页。
 
 ## W4 进度（2026-12-29）
 
