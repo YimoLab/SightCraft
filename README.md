@@ -10,6 +10,8 @@
 | PRD v1.1 | `docs/准星工坊_SightCraft_产品需求文档_v1.1.docx` | SC-PRD-001；v1.0 原稿保留对照 |
 | 任务规划与开发计划 v1.2 | `docs/准星工坊_SightCraft_任务规划与开发计划_v1.2.md` | 单人基线：MVP W1–W11 / V1 W12–W22 / V2 W23–W34 |
 | 高保真设计稿 | `design/` | 20 屏 HTML + `tokens.css`；D3 规定颜色 / 圆角 / 语义色**以 `tokens.css` 为准**（`design/README.md` 的「设计语言」表是旧色板，勿照抄） |
+| W2 开发记录 | `docs/W2_开发记录.md` | M0-03 / M1-01 / M3-03 的口径、公式、用例与遗留 |
+| M0-01 PoC 结论 | `docs/M0-01_PoC结论报告.md` | 5 项 PoC 结论与小米机实测记录 |
 
 冲突裁决：视觉 / 文案 / 交互以 `design/` + `tokens.css` 为准；版本归属（MVP / V1 / V2）以 PRD v1.1 + 计划 v1.2 为准。
 
@@ -17,11 +19,11 @@
 
 | 模块 | 类型 | 职责 | 对应任务 |
 |---|---|---|---|
-| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、导航装配 | M0-02 |
+| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、导航装配；W2 起承载首页原型（`home/`） | M0-02 |
 | `:core:model` | Kotlin/JVM | 领域模型：`Preset` / `ReticleParams` / `OverlayState` / `AppSettings`、取值范围与色板（纯 Kotlin，单测最快） | M0-04 |
-| `:core:data` | Android Library | DataStore + kotlinx.serialization：`PersistedState`、`StateRepository`、读取失败回退默认并提示 | M0-04 |
-| `:core:designsystem` | Android Library (Compose) | `tokens.css` → Compose Theme / 组件 / 图标 | M0-03（W2） |
-| `:core:overlay` | Android Library | 悬浮准星引擎：渲染器、悬浮窗、前台服务、更新管线、位置调整 | E1（W2–W4） |
+| `:core:data` | Android Library | DataStore + kotlinx.serialization：`PersistedState`、`StateRepository`、读取失败回退默认并提示；`codec`：准星码 CrossCode 编解码（CRC16-CCITT + Base64URL） | M0-04、M3-03 |
+| `:core:designsystem` | Android Library (Compose) | `tokens.css` → Compose 深浅色 Theme（颜色 / 字体 / 圆角 / 间距 / 动效）、38+1 个 Vector 图标、`Sc*` 基础组件 15 个 | M0-03 |
+| `:core:overlay` | Android Library | 悬浮准星引擎：渲染器（`CrosshairRenderer` 7 形状纯几何 + Canvas，M1-01 已完成）、悬浮窗、前台服务、更新管线、位置调整 | E1（W2–W4） |
 | `:feature:editor` | Android Library (Compose) | 准星编辑页 P05 | M5-03（W9） |
 | `:feature:presets` | Android Library (Compose) | 准星库 / 官方模板 P04 | M5-02（W8） |
 | `:tools:poc` | Android Application（PoC 测试包） | M0-01 PoC 实验室（`com.sightcraft.poc`）：悬浮准星、旋转重居中、specialUse 前台服务心跳、触摸穿透计数区、日志；独立包名，**不进入 `:app` 正式包与正式 Manifest** | M0-01 |
@@ -40,10 +42,10 @@
 ```bash
 ./gradlew :app:assembleDebug                              # 编译 + 打包 debug APK
 ./gradlew :tools:poc:assembleDebug                        # M0-01 PoC 测试包（仅真机验证用）
-./gradlew :core:model:test :core:data:testDebugUnitTest   # 单元测试
+./gradlew :core:model:test :core:data:testDebugUnitTest :core:overlay:testDebugUnitTest   # 单元测试
 ./gradlew lintDebug                                       # Android Lint（abortOnError = true；含 :tools:poc）
 # CI 同款一条命令：
-./gradlew :app:assembleDebug :core:model:test :core:data:testDebugUnitTest lintDebug
+./gradlew :app:assembleDebug :core:model:test :core:data:testDebugUnitTest :core:overlay:testDebugUnitTest lintDebug
 ```
 
 Windows 下可用 `gradlew.bat`，或在 Git Bash 中 `./gradlew`。
@@ -87,6 +89,55 @@ repository.storageNotice.collect { notice -> if (notice != null) { /* 提示用�
 - 文件损坏 / 无法解析：自动替换为默认状态并发出 `StorageNotice.FallbackToDefaults`，不崩溃。
 - 预设 CRUD、免费 3 套上限、排序等业务规则由 M3-01 在 `StateRepository.update` 之上实现。
 
+## 设计系统用法（M0-03）
+
+```kotlin
+SightCraftTheme(darkTheme = true) {            // 默认深色；false 走 tokens.css 浅色覆盖
+    val colors = SightCraftTheme.colors        // SightCraftColors：brand / surface / ink / ok / optic / reticleRed …
+    ScCard {                                   // 组件在 com.sightcraft.core.designsystem.component
+        ScSwitch(checked = on, onCheckedChange = { on = it })
+        ScButton("应用并开启", onClick = {}, variant = ScButtonVariant.Primary)
+        ScIcon(SightCraftIcons.QrCode, contentDescription = "导入准星码")
+    }
+    ScTabBar(active = ScTab.Home, onSelect = { /* 导航 */ })
+}
+```
+
+- 令牌唯一来源 `design/tokens.css`（D3）；页面边距 20dp（`SightCraftSpacing.pad`，PRD 写 16dp 但设计稿为 20px，按 D3 取 20）。
+- 组件清单与视觉口径见 `docs/W2_开发记录.md`；图标 `SightCraftIcons` 由 `design/icons.svg` 生成（24dp 网格 Vector，`ScIcon` 以 `tint` 着色）。
+- 首页原型 `com.sightcraft.app.home.HomePrototypeScreen` 为 W2 验收页（`design/home.html` → Compose），后续由 M5-01 正式首页替换。
+
+## 准星渲染用法（M1-01）
+
+```kotlin
+// 纯几何（dp，原点居中）：可单测、可缓存；窗口边长 = 2 × geometry.halfExtentDp + 抗锯齿留白
+val geometry = CrosshairRenderer.computeGeometry(shape = ReticleShape.DOT_RING, params = reticleParams)
+
+// 悬浮窗 View：Canvas 硬件加速；点 drawCircle / 圆环 drawArc / 线 drawLine，ANTI_ALIAS，先描边层再彩色层
+CrosshairRenderer.draw(canvas, geometry, params, centerX = w / 2f, centerY = h / 2f, pxPerDp = density)
+
+// Compose 预览（首页原型快捷预设）：映射 ReticlePrimitive → DrawScope（app 内 ReticleCanvas）
+```
+
+- `size` = 整体外接尺寸（含描边），彩色层外接半宽 `max(0.5, size/2 − outline)`；`gap` = 中心留空半径占彩色外接半宽的比例；`outline` 由彩色图元外扩（点 +o、环 / 线描边 +2o）；`rotation` 在 `draw` 中生效，`animation` 属 V1 未实现。各形状公式见 `docs/W2_开发记录.md`。
+
+## 准星码用法（M3-03）
+
+```kotlin
+// 导出：SC1.<Base64URL(JSON，无填充)>.<CRC16-CCITT 大写 hex>；PRD 15.2 样例逐字节一致
+val code: String = CrossCode.encode(name = "红点圈", shape = ReticleShape.DOT_RING, params = ReticleParams(size = 18))
+// 导入：切分 → 规范 Base64URL → CRC → JSON → 字段范围；失败返回可直接展示的文案
+when (val result = CrossCode.decode(pastedText)) {
+    is CrossCode.Result.Success -> {
+        val preset = with(CrossCode) { result.code.toPreset(id = newId, createdAt = now) }
+        if (result.code.newerVersion) { /* 提示「部分新样式可能不生效」 */ }
+    }
+    is CrossCode.Result.Failure -> showError(result.message) // 不覆盖现有预设
+}
+```
+
+- 编码端 `require` 合法名称（1–16 字）与参数范围；解码端 `p` / `pos` 可缺省取默认值、未知字段忽略、`v > 1` 标记 `newerVersion`、`v < 1` 拒绝；v1 码不含 `rotation` / `animation`。
+
 ## 红线（改代码前先读）
 
 - 不读取 / 注入 / 修改游戏内存、文件、进程；不截屏录屏、不做图像识别；不模拟点击 / 按键 / 手势；不提供自瞄、透视、压枪宏、无后坐力；不 root / 越狱 / Hook。
@@ -98,6 +149,16 @@ repository.storageNotice.collect { notice -> if (notice != null) { /* 提示用�
 ## 许可证
 
 本项目为 **YimoLab 的专有财产，保留所有权利**（详见根目录 `LICENSE`）。未经书面许可，不得复制、分发、修改或用于商业用途；仓库公开展示不构成任何许可。
+
+## W2 进度（2026-12-29）
+
+| 任务 | 状态 | 说明 |
+|---|---|---|
+| M0-03 设计系统 + 首页原型 | ✅ 完成 | `:core:designsystem`：`tokens.css` → Compose 深浅色 Theme、字体层级、圆角 / 间距 / 动效令牌、38+1 个 Vector 图标、15 个 `Sc*` 组件；`:app` 首页原型（`design/home.html` → Compose）真机三态截图走查通过（默认 / 关闭 / 切换预设），快捷预设 3 格由 `CrosshairRenderer` 几何绘制；`lintDebug` 0 issue |
+| M1-01 CrosshairRenderer | ✅ 完成 | `:core:overlay`：7 形状 × 全参数纯几何 + Canvas 绘制（描边外扩、圆环 `drawArc`、圆头线、`alpha`、`rotation`）；单测 22 条（参数网格外接尺寸、中心留空、描边外扩、极端参数钳制、颜色 / 透明度） |
+| M3-03 CrossCode 编解码 | ✅ 完成（W2 部分 0.5 人日） | `:core:data` `codec`：`SC1.<Base64URL 无填充>.<CRC16-CCITT 大写 hex>` 编解码、PRD 15.2 样例逐字节一致（CRC=9520）、规范 Base64URL 校验、未知字段忽略与 `v > 1` 提示、越界字段明细；单测 33 条。剩余 1.0 人日（导出 / 导入页面接入）排 W3 |
+
+详见 `docs/W2_开发记录.md`（令牌映射、组件清单、渲染几何口径、准星码校验规则、遗留项）。下一步 W3：M1-02 悬浮窗管理、M1-03 OverlayService、M1-04 更新管线、M3-03 剩余部分 → G2 真机验收（7 形状全参数实时生效、居中 / 旋转正确）。
 
 ## W1 进度（2026-12-29）
 

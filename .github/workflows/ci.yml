@@ -33,6 +33,7 @@ jobs:
           :app:assembleDebug
           :core:model:test
           :core:data:testDebugUnitTest
+          :core:overlay:testDebugUnitTest
           lintDebug
           --stacktrace
 
