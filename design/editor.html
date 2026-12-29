@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>编辑准星 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .topbar--center { display: grid; grid-template-columns: 88px 1fr 88px; padding: 0 12px; }
+  .topbar--center .topbar__title { text-align: center; }
+  .topbar--center .text-btn { justify-self: end; padding: 0 8px; min-height: 44px; font-size: 13px; color: var(--ink-2); }
+  .topbar--center .icon-btn { justify-self: start; }
+
+  .editor-scroll { padding-top: 2px; }
+
+  /* Preview */
+  .preview { height: 206px; display: grid; place-items: center; margin-bottom: 0; transition: background var(--dur-base); }
+  .preview #reticle { position: relative; z-index: 1; width: 188px; height: 188px; overflow: visible; transition: filter var(--dur-base); }
+  .scene {
+    position: absolute; z-index: 3; left: 10px; top: 10px; display: flex; gap: 2px; padding: 3px;
+    background: rgba(5, 9, 16, .72); border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .scene button { height: 44px; padding: 0 10px; border-radius: 11px; font-size: 12px; font-weight: 600; color: #B4C2D4; min-width: 44px; }
+  .scene button[data-active="true"] { background: #2A3850; color: #FFFFFF; box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .08); }
+  .preview__zoom {
+    position: absolute; z-index: 3; right: 12px; bottom: 11px; display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; color: rgba(255, 255, 255, .58);
+  }
+  .stage--light .preview__zoom { color: rgba(20, 14, 8, .68); }
+  .preview__zoom i { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+
+  /* Name */
+  .name-row { height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+  .name-row label { font-size: 12px; color: var(--muted); flex: none; letter-spacing: .04em; }
+  .name-row .plat { flex: none; }
+  .name-input { flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; text-align: right; outline: none; padding: 0; }
+  .name-input:focus { color: var(--accent); }
+
+  /* Sections */
+  .block { margin-top: 13px; }
+  .block__head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
+  .block__title { font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--ink); }
+  .block__val { font-family: var(--font-mono); font-size: 12px; color: var(--accent); letter-spacing: .03em; }
+
+  .shapes { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 1px 20px 3px; }
+  .shapes::-webkit-scrollbar { display: none; }
+  .shape-btn {
+    flex: none; width: 62px; height: 64px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+  }
+  .shape-btn svg { width: 26px; height: 26px; }
+  .shape-btn span { font-size: 11px; font-weight: 600; line-height: 1.2; }
+  .shape-btn[data-active="true"] { background: linear-gradient(180deg, rgba(255, 106, 31, .17), rgba(255, 106, 31, .05)), var(--surface); border-color: var(--brand-line); color: var(--ink); box-shadow: 0 10px 20px -16px rgba(255, 106, 31, .7); }
+  .shape-btn[data-active="true"] svg { color: var(--accent); }
+
+  .swatches { display: flex; justify-content: space-between; margin: 0 -3px; }
+  .swatch-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; flex: none; }
+  .swatch {
+    width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), inset 0 -3px 6px rgba(0, 0, 0, .22);
+  }
+  .swatch .icon { width: 15px; height: 15px; opacity: 0; color: #10151D; }
+  .swatch-btn[data-active="true"] .swatch { outline: 2px solid #F1F5F9; outline-offset: 3px; }
+  .swatch-btn[data-active="true"] .swatch .icon { opacity: 1; }
+  .swatch--custom { background: var(--surface-2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .swatch--custom .icon { opacity: 1; color: var(--muted); }
+
+  /* Sliders */
+  .sliders { margin-top: 14px; padding: 2px 14px 4px; }
+  .range-row { padding: 4px 0 0; }
+  .range-row + .range-row { border-top: 1px solid var(--line); }
+  .range-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1px; }
+  .range-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .range-val { font-family: var(--font-mono); font-size: 11px; color: var(--muted); letter-spacing: .02em; }
+  .range-val b { font-size: 15px; font-weight: 600; color: var(--ink); margin-right: 3px; }
+  .range {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; padding: 0; background: transparent; display: block; cursor: pointer;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent) 0 var(--p, 50%), var(--surface-3) var(--p, 50%) 100%);
+  }
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%;
+    background: #F6F9FD; border: 5px solid var(--accent); box-shadow: 0 3px 10px rgba(0, 0, 0, .55), inset 0 1px 0 #FFFFFF;
+  }
+  .range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--surface-3); }
+  .range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+  .range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #F6F9FD; border: 5px solid var(--accent); box-shadow: 0 3px 10px rgba(0, 0, 0, .55); }
+
+  .bottom-bar .btn--ghost { flex: 0 0 116px; }
+  #resetBtn { min-width: 44px; text-align: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar topbar--center">
+    <a class="icon-btn" href="home.html" aria-label="返回首页">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">编辑准星</h1>
+    <button class="text-btn" type="button" id="resetBtn">重置</button>
+  </header>
+
+  <main class="scroll editor-scroll">
+
+    <!-- 实时预览 -->
+    <section class="stage preview" id="stage" aria-label="实时预览">
+      <div class="scene" role="group" aria-label="切换预览背景">
+        <button type="button" data-scene="dark" data-active="true" aria-pressed="true">暗场</button>
+        <button type="button" data-scene="light" aria-pressed="false">明场</button>
+        <button type="button" data-scene="busy" aria-pressed="false">杂景</button>
+      </div>
+      <span class="preview__zoom"><i></i>放大预览 2.2×</span>
+      <svg id="reticle" viewBox="0 0 200 200" role="img" aria-label="准星实时预览">
+        <g opacity="1">
+          <circle cx="100" cy="100" r="40.2" fill="none" stroke="#000000" stroke-width="9.1"/>
+          <circle cx="100" cy="100" r="40.2" fill="none" stroke="#FF3B30" stroke-width="5.7"/>
+          <circle cx="100" cy="100" r="11.1" fill="#000000"/>
+          <circle cx="100" cy="100" r="9.4" fill="#FF3B30"/>
+        </g>
+      </svg>
+    </section>
+
+    <div class="name-row">
+      <label for="presetName">名称</label>
+      <input class="name-input" id="presetName" type="text" value="红点圈" maxlength="12" autocomplete="off" spellcheck="false">
+      <span class="plat plat--both">双端通用</span>
+    </div>
+
+    <!-- 形状 -->
+    <section class="block" aria-label="准星形状">
+      <div class="block__head">
+        <h2 class="block__title">形状</h2>
+        <span class="block__val" id="shapeLabel">点 + 环</span>
+      </div>
+      <div class="shapes" role="group" aria-label="选择形状">
+        <button type="button" class="shape-btn" data-shape="dot" aria-pressed="false">
+          <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="13" cy="13" r="3.4" fill="currentColor" stroke="none"/><circle cx="13" cy="13" r="7" stroke-opacity=".35"/></svg>
+          <span>点</span>
+        </button>
+        <button type="button" class="shape-btn" data-shape="cross" aria-pressed="false">
+          <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M13 3v6M13 17v6M3 13h6M17 13h6"/></svg>
+          <span>十字</span>
+        </button>
+        <button type="button" class="shape-btn" data-shape="ring" aria-pressed="false">
+          <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="13" cy="13" r="7.4"/></svg>
+          <span>圆环</span>
+        </button>
+        <button type="button" class="shape-btn" data-shape="tee" aria-pressed="false">
+          <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M13 4v6M4 13h6M16 13h6"/><circle cx="13" cy="13" r="1.1" fill="currentColor" stroke="none"/></svg>
+          <span>T 形</span>
+        </button>
+        <button type="button" class="shape-btn" data-shape="dot_ring" data-active="true" aria-pressed="true">
+          <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="13" cy="13" r="7.8"/><circle cx="13" cy="13" r="2" fill="currentColor" stroke="none"/></svg>
+          <span>点 + 环</span>
+        </button>
+        <button type="button" class="shape-btn" data-shape="cross_ring" aria-pressed="false">
+          <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="13" r="5.6"/><path d="M13 2.5v5M13 18.5v5M2.5 13h5M18.5 13h5"/></svg>
+          <span>十字 + 环</span>
+        </button>
+        <button type="button" class="shape-btn" data-shape="corner" aria-pressed="false">
+          <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 10V5h5M21 10V5h-5M5 16v5h5M21 16v5h-5"/></svg>
+          <span>四角</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 主色 -->
+    <section class="block" aria-label="准星颜色">
+      <div class="block__head">
+        <h2 class="block__title">主色</h2>
+        <span class="block__val" id="hexLabel">#FF3B30</span>
+      </div>
+      <div class="swatches" role="group" aria-label="选择颜色">
+        <button type="button" class="swatch-btn" data-color="#FF3B30" data-active="true" aria-label="信号红" aria-pressed="true"><span class="swatch" style="background:#FF3B30"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span></button>
+        <button type="button" class="swatch-btn" data-color="#FFD60A" aria-label="警示黄" aria-pressed="false"><span class="swatch" style="background:#FFD60A"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span></button>
+        <button type="button" class="swatch-btn" data-color="#32D74B" aria-label="荧光绿" aria-pressed="false"><span class="swatch" style="background:#32D74B"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span></button>
+        <button type="button" class="swatch-btn" data-color="#00E5FF" aria-label="冰青" aria-pressed="false"><span class="swatch" style="background:#00E5FF"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span></button>
+        <button type="button" class="swatch-btn" data-color="#0A84FF" aria-label="信号蓝" aria-pressed="false"><span class="swatch" style="background:#0A84FF"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span></button>
+        <button type="button" class="swatch-btn" data-color="#BF5AF2" aria-label="电光紫" aria-pressed="false"><span class="swatch" style="background:#BF5AF2"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span></button>
+        <button type="button" class="swatch-btn" data-color="#FFFFFF" aria-label="高对比白" aria-pressed="false"><span class="swatch" style="background:#FFFFFF"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span></button>
+        <button type="button" class="swatch-btn" aria-label="自定义颜色"><span class="swatch swatch--custom"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span></button>
+      </div>
+    </section>
+
+    <!-- 参数 -->
+    <section class="card sliders" aria-label="准星参数">
+      <div class="range-row">
+        <div class="range-head"><label class="range-label" for="r-size">大小</label><span class="range-val"><b id="v-size">18</b> dp</span></div>
+        <input class="range" id="r-size" data-key="size" type="range" min="8" max="200" step="1" value="18" style="--p:5.2%" aria-valuetext="18 dp">
+      </div>
+      <div class="range-row">
+        <div class="range-head"><label class="range-label" for="r-thickness">粗细</label><span class="range-val"><b id="v-thickness">3</b> dp</span></div>
+        <input class="range" id="r-thickness" data-key="thickness" type="range" min="1" max="20" step="1" value="3" style="--p:10.5%" aria-valuetext="3 dp">
+      </div>
+      <div class="range-row">
+        <div class="range-head"><label class="range-label" for="r-outline">描边</label><span class="range-val"><b id="v-outline">1</b> dp</span></div>
+        <input class="range" id="r-outline" data-key="outline" type="range" min="0" max="6" step="1" value="1" style="--p:16.7%" aria-valuetext="1 dp">
+      </div>
+      <div class="range-row">
+        <div class="range-head"><label class="range-label" for="r-gap">中心留空</label><span class="range-val"><b id="v-gap">30</b> %</span></div>
+        <input class="range" id="r-gap" data-key="gap" type="range" min="0" max="50" step="1" value="30" style="--p:60%" aria-valuetext="30%">
+      </div>
+      <div class="range-row">
+        <div class="range-head"><label class="range-label" for="r-alpha">透明度</label><span class="range-val"><b id="v-alpha">100</b> %</span></div>
+        <input class="range" id="r-alpha" data-key="alpha" type="range" min="20" max="100" step="1" value="100" style="--p:100%" aria-valuetext="100%">
+      </div>
+    </section>
+
+  </main>
+
+  <div class="bottom-bar">
+    <a class="btn btn--ghost" href="presets.html">保存预设</a>
+    <a class="btn btn--primary" href="home.html">应用并开启</a>
+  </div>
+</div>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var stage = document.getElementById('stage');
+  var svg = document.getElementById('reticle');
+  var LIMITS = { size: [8, 200], thickness: [1, 20], outline: [0, 6], gap: [0, 50], alpha: [20, 100] };
+  var SHAPE_LABEL = { dot: '点', cross: '十字', ring: '圆环', tee: 'T 形', dot_ring: '点 + 环', cross_ring: '十字 + 环', corner: '四角' };
+  var DEFAULTS = { shape: 'dot_ring', color: '#FF3B30', size: 18, thickness: 3, outline: 1, gap: 30, alpha: 100 };
+  var state = Object.assign({}, DEFAULTS);
+
+  function node(tag, attrs) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  function render() {
+    var s = state;
+    var R = 6 + s.size * 1.9;
+    var sw = s.thickness * 1.9;
+    var ow = s.outline * 1.7;
+    var inner = Math.max(1, R - sw / 2);
+    var dotR = Math.max(2.2, inner * (1 - s.gap / 100) * 0.36);
+    var g = node('g', { opacity: (s.alpha / 100).toFixed(2) });
+
+    function ring(r, width) {
+      g.appendChild(node('circle', { cx: 100, cy: 100, r: r, fill: 'none', stroke: '#000000', 'stroke-width': width + ow * 2 }));
+      g.appendChild(node('circle', { cx: 100, cy: 100, r: r, fill: 'none', stroke: s.color, 'stroke-width': width }));
+    }
+    function dot(r) {
+      g.appendChild(node('circle', { cx: 100, cy: 100, r: r + ow, fill: '#000000' }));
+      g.appendChild(node('circle', { cx: 100, cy: 100, r: r, fill: s.color }));
+    }
+    function line(x1, y1, x2, y2, width) {
+      g.appendChild(node('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: '#000000', 'stroke-width': width + ow * 2, 'stroke-linecap': 'round' }));
+      g.appendChild(node('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: s.color, 'stroke-width': width, 'stroke-linecap': 'round' }));
+    }
+    function crossArms(outer, start, width, tee) {
+      line(100, 100 - start, 100, 100 - outer, width);
+      if (!tee) line(100, 100 + start, 100, 100 + outer, width);
+      line(100 - start, 100, 100 - outer, 100, width);
+      line(100 + start, 100, 100 + outer, 100, width);
+      dot(Math.max(1.4, width * 0.32));
+    }
+
+    if (s.shape === 'dot') {
+      dot(Math.max(4, s.thickness * 1.7 + 2));
+    } else if (s.shape === 'ring') {
+      ring(R, sw);
+    } else if (s.shape === 'cross') {
+      crossArms(R, Math.max(3, R * (s.gap / 100) * 0.9), sw, false);
+    } else if (s.shape === 'tee') {
+      crossArms(R, Math.max(3, R * (s.gap / 100) * 0.9), sw, true);
+    } else if (s.shape === 'dot_ring') {
+      ring(R, sw);
+      dot(dotR);
+    } else if (s.shape === 'cross_ring') {
+      var rr = R * 0.62;
+      ring(rr, Math.max(1.4, sw * 0.62));
+      crossArms(R * 1.12, Math.max(rr + sw, R * (s.gap / 100) * 1.1 + rr * 0.55), sw * 0.85, false);
+    } else if (s.shape === 'corner') {
+      var h = R * 0.88;
+      var a = Math.max(9, R * 0.4);
+      line(100 - h, 100 - h, 100 - h + a, 100 - h, sw);
+      line(100 - h, 100 - h, 100 - h, 100 - h + a, sw);
+      line(100 + h, 100 - h, 100 + h - a, 100 - h, sw);
+      line(100 + h, 100 - h, 100 + h, 100 - h + a, sw);
+      line(100 - h, 100 + h, 100 - h + a, 100 + h, sw);
+      line(100 - h, 100 + h, 100 - h, 100 + h - a, sw);
+      line(100 + h, 100 + h, 100 + h - a, 100 + h, sw);
+      line(100 + h, 100 + h, 100 + h, 100 + h - a, sw);
+      dot(Math.max(1.5, sw * 0.3));
+    }
+
+    svg.replaceChildren(g);
+    svg.style.filter = 'drop-shadow(0 0 9px ' + s.color + '66)';
+  }
+
+  function paintRange(input) {
+    var key = input.dataset.key;
+    var lim = LIMITS[key];
+    var pct = ((state[key] - lim[0]) / (lim[1] - lim[0])) * 100;
+    input.style.setProperty('--p', pct.toFixed(1) + '%');
+    document.getElementById('v-' + key).textContent = state[key];
+  }
+
+  function syncUI() {
+    document.getElementById('hexLabel').textContent = state.color;
+    document.querySelectorAll('.swatch-btn[data-color]').forEach(function (b) {
+      var on = b.dataset.color === state.color;
+      b.dataset.active = String(on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    document.querySelectorAll('.shape-btn').forEach(function (b) {
+      var on = b.dataset.shape === state.shape;
+      b.dataset.active = String(on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    document.getElementById('shapeLabel').textContent = SHAPE_LABEL[state.shape];
+    document.querySelectorAll('.range').forEach(function (input) {
+      input.value = state[input.dataset.key];
+      paintRange(input);
+    });
+    render();
+  }
+
+  document.querySelectorAll('.shape-btn').forEach(function (b) {
+    b.addEventListener('click', function () { state.shape = b.dataset.shape; syncUI(); });
+  });
+  document.querySelectorAll('.swatch-btn[data-color]').forEach(function (b) {
+    b.addEventListener('click', function () { state.color = b.dataset.color; syncUI(); });
+  });
+  document.querySelectorAll('.range').forEach(function (input) {
+    input.addEventListener('input', function () {
+      state[input.dataset.key] = Number(input.value);
+      paintRange(input);
+      render();
+    });
+  });
+  document.querySelectorAll('.scene button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.scene button').forEach(function (x) {
+        x.dataset.active = String(x === b);
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      stage.classList.remove('stage--light', 'stage--busy');
+      if (b.dataset.scene === 'light') stage.classList.add('stage--light');
+      if (b.dataset.scene === 'busy') stage.classList.add('stage--busy');
+    });
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    state = Object.assign({}, DEFAULTS);
+    syncUI();
+  });
+
+  syncUI();
+})();
+</script>
+</body>
+</html>

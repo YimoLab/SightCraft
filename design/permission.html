@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>权限与保活 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .perm-scroll { padding-top: 0; }
+
+  /* Hero status */
+  .perm-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 13px; padding: 16px 15px; border-radius: 20px; background: linear-gradient(140deg, #10231D 0%, #111C2A 58%, #0E1622 100%); border: 1px solid rgba(61, 220, 132, .26); box-shadow: var(--shadow-card); margin-bottom: 15px; }
+  .perm-hero::after { content: ""; position: absolute; right: -30px; top: -40px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgba(61, 220, 132, .2), transparent 68%); pointer-events: none; }
+  .perm-hero[data-paused="true"] { border-color: rgba(245, 165, 36, .3); background: linear-gradient(140deg, #231B0F 0%, #141C2A 60%, #0E1622 100%); }
+  .perm-hero[data-paused="true"]::after { background: radial-gradient(circle, rgba(245, 165, 36, .18), transparent 68%); }
+  .perm-hero__ico { width: 46px; height: 46px; border-radius: 15px; flex: none; display: grid; place-items: center; background: rgba(61, 220, 132, .14); color: var(--ok); border: 1px solid rgba(61, 220, 132, .22); }
+  .perm-hero[data-paused="true"] .perm-hero__ico { background: rgba(245, 165, 36, .14); color: var(--warn); border-color: rgba(245, 165, 36, .24); }
+  .perm-hero__ico .icon { width: 24px; height: 24px; }
+  .perm-hero h2 { font-size: 19px; font-weight: 700; line-height: 1.35; letter-spacing: .01em; }
+  .perm-hero p { font-size: 11px; line-height: 1.55; color: var(--muted); margin-top: 2px; letter-spacing: .01em; max-width: 205px; }
+  .perm-hero__badge { margin-left: auto; align-self: flex-start; flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .05em; background: rgba(61, 220, 132, .12); color: var(--ok); border: 1px solid rgba(61, 220, 132, .25); }
+  .perm-hero[data-paused="true"] .perm-hero__badge { background: rgba(245, 165, 36, .12); color: var(--warn); border-color: rgba(245, 165, 36, .26); }
+  .perm-hero__badge i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  .perm-sec { font-size: 15px; font-weight: 700; letter-spacing: .01em; margin: 0 2px 8px; display: flex; align-items: baseline; justify-content: space-between; }
+  .perm-sec span { font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
+  .perm-list { padding: 2px 14px; margin-bottom: 15px; }
+  .perm-row { display: flex; align-items: center; gap: 11px; padding: 11px 0; min-height: 64px; }
+  .perm-row + .perm-row { border-top: 1px solid var(--line); }
+  .perm-row__ico { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+  .perm-row__ico .icon { width: 18px; height: 18px; }
+  .perm-row__name { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 650; line-height: 1.4; }
+  .perm-row__sub { font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 1px; }
+  .perm-row .switch { margin-right: -4px; flex: none; }
+
+  /* Self-check */
+  .checks { padding: 4px 14px 12px; margin-bottom: 15px; }
+  .check { display: flex; align-items: center; gap: 9px; min-height: 40px; font-size: 13px; }
+  .check + .check { border-top: 1px solid var(--line); }
+  .check__k { color: var(--ink-2); font-weight: 500; }
+  .check__v { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--ok); font-family: var(--font-mono); letter-spacing: .01em; }
+  .check__v i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+  .check__v.muted { color: var(--muted); font-family: var(--font-sans); font-weight: 500; }
+  .check__v.muted i { background: var(--subtle); box-shadow: none; }
+  .check-msg { font-size: 11px; color: var(--ok); min-height: 16px; padding: 2px 0 6px; letter-spacing: .01em; }
+  .perm-recheck { min-height: 44px; height: 44px; width: 100%; font-size: 13px; margin-bottom: 4px; }
+
+  /* Privacy */
+  .privacy { display: flex; gap: 11px; padding: 14px; margin-bottom: 6px; }
+  .privacy__ico { width: 34px; height: 34px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--brand-soft); color: var(--accent); margin-top: 1px; }
+  .privacy__ico .icon { width: 18px; height: 18px; }
+  .privacy h3 { font-size: 13px; font-weight: 700; color: var(--ink); letter-spacing: .02em; }
+  .privacy p { font-size: 11px; line-height: 1.7; color: var(--muted); margin-top: 3px; letter-spacing: .01em; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="profile.html" aria-label="返回我的">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">权限与保活</h1>
+    <a class="text-btn" href="home.html">完成</a>
+  </header>
+
+  <main class="scroll perm-scroll">
+
+    <!-- 总览 -->
+    <section class="perm-hero" id="permHero" data-paused="false" aria-live="polite">
+      <span class="perm-hero__ico">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-shield-check-outline"></use></svg>
+      </span>
+      <div class="grow">
+        <h2 id="heroTitle">悬浮层已就绪</h2>
+        <p id="heroSub">准星将在授权后显示在游戏与训练画面最上层。</p>
+      </div>
+      <span class="perm-hero__badge"><i></i><span id="heroBadge">运行中</span></span>
+    </section>
+
+    <!-- 核心权限 -->
+    <h2 class="perm-sec">核心权限 <span>3 项 · 全部为本地开关</span></h2>
+    <section class="card perm-list" aria-label="核心权限">
+      <div class="perm-row">
+        <span class="perm-row__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-device-mobile-outline"></use></svg></span>
+        <div class="grow">
+          <div class="perm-row__name">显示在其他应用上层 <span class="badge badge--brand">必需</span></div>
+          <div class="perm-row__sub">让准星能覆盖在游戏画面之上</div>
+        </div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-label="显示在其他应用上层" data-on="true" id="swOverlay">
+          <span class="switch__track"><i></i></span>
+        </button>
+      </div>
+      <div class="perm-row">
+        <span class="perm-row__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-battery-outline"></use></svg></span>
+        <div class="grow">
+          <div class="perm-row__name">忽略电池优化</div>
+          <div class="perm-row__sub">防止系统在后台清理悬浮服务</div>
+        </div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-label="忽略电池优化" data-on="true" id="swBattery">
+          <span class="switch__track"><i></i></span>
+        </button>
+      </div>
+      <div class="perm-row">
+        <span class="perm-row__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-bell-outline"></use></svg></span>
+        <div class="grow">
+          <div class="perm-row__name">通知权限</div>
+          <div class="perm-row__sub">在通知栏提供快捷开关入口</div>
+        </div>
+        <button type="button" class="switch" role="switch" aria-checked="true" aria-label="通知权限" data-on="true" id="swNotify">
+          <span class="switch__track"><i></i></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 自检 -->
+    <h2 class="perm-sec">后台保活自检 <span>建议每次系统更新后检查一次</span></h2>
+    <section class="card checks" aria-label="后台保活自检">
+      <div class="check"><span class="check__k">前台服务</span><span class="check__v"><i></i>运行中</span></div>
+      <div class="check"><span class="check__k">悬浮窗通道</span><span class="check__v"><i></i>已连接</span></div>
+      <div class="check"><span class="check__k">最近一次心跳</span><span class="check__v" id="lastBeat"><i></i>刚刚 · 无异常</span></div>
+      <div class="check"><span class="check__k">自启动权限</span><span class="check__v muted"><i></i>未设置 · 可选</span></div>
+      <div class="check-msg" id="checkMsg" role="status" aria-live="polite"></div>
+      <button type="button" class="btn btn--ghost perm-recheck" id="recheckBtn">
+        <svg class="icon icon--sm" aria-hidden="true"><use href="icons.svg#ic-tabler-refresh-outline"></use></svg><span>重新检测</span>
+      </button>
+    </section>
+
+    <!-- 隐私 -->
+    <section class="card privacy" aria-label="隐私说明">
+      <span class="privacy__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-lock-outline"></use></svg></span>
+      <div class="grow">
+        <h3>本地优先，只服务你的手感</h3>
+        <p>准星工坊只读取悬浮层与前台服务状态，不读取游戏画面与文字内容，不收集账号、聊天或设备识别信息。所有预设与训练记录仅保存在本机，可随时在「我的 → 设置」中清除。</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  var swOverlay = document.getElementById('swOverlay');
+  var swBattery = document.getElementById('swBattery');
+  var swNotify = document.getElementById('swNotify');
+  var hero = document.getElementById('permHero');
+  var heroTitle = document.getElementById('heroTitle');
+  var heroSub = document.getElementById('heroSub');
+  var heroBadge = document.getElementById('heroBadge');
+
+  function bindSwitch(el, onChange) {
+    el.addEventListener('click', function () {
+      var on = el.dataset.on !== 'true';
+      el.dataset.on = String(on);
+      el.setAttribute('aria-checked', String(on));
+      if (onChange) onChange(on);
+    });
+  }
+
+  bindSwitch(swOverlay, function (on) {
+    hero.dataset.paused = String(!on);
+    heroTitle.textContent = on ? '悬浮层已就绪' : '悬浮层已暂停';
+    heroSub.textContent = on
+      ? '准星将在授权后显示在游戏与训练画面最上层。'
+      : '打开下方「显示在其他应用上层」，准星即可恢复显示。';
+    heroBadge.textContent = on ? '运行中' : '已暂停';
+  });
+  bindSwitch(swBattery);
+  bindSwitch(swNotify);
+
+  var btn = document.getElementById('recheckBtn');
+  var msg = document.getElementById('checkMsg');
+  var lastBeat = document.getElementById('lastBeat');
+  var busy = false;
+  btn.addEventListener('click', function () {
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    btn.setAttribute('aria-disabled', 'true');
+    msg.textContent = '';
+    btn.querySelector('span').textContent = '检测中…';
+    setTimeout(function () {
+      var ok = swOverlay.dataset.on === 'true';
+      lastBeat.innerHTML = '<i></i>刚刚 · 无异常';
+      msg.textContent = ok ? '检测完成：3 项正常，自启动为可选项' : '检测完成：悬浮层开关已关闭，请重新打开';
+      msg.style.color = ok ? 'var(--ok)' : 'var(--warn)';
+      btn.querySelector('span').textContent = '再次检测';
+      btn.disabled = false;
+      btn.removeAttribute('aria-disabled');
+      busy = false;
+    }, 900);
+  });
+})();
+</script>
+</body>
+</html>

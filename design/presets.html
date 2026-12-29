@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>准星库 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .lib-head { flex: none; padding: 0 20px 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .lib-head h1 { font-size: 27px; font-weight: 750; letter-spacing: -.01em; line-height: 1.2; }
+  .lib-head p { margin-top: 5px; font-size: 13px; color: var(--muted); }
+  .seg {
+    display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; margin-bottom: 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 15px;
+  }
+  .seg a { min-height: 44px; height: 44px; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--muted); }
+  .seg a b { font-family: var(--font-mono); font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); color: var(--subtle); }
+  .seg a[data-active="true"] { background: var(--surface-3); color: var(--ink); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .06); }
+  .seg a[data-active="true"] b { background: var(--brand-soft); color: var(--accent); }
+
+  .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pcard {
+    position: relative; border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--line);
+    box-shadow: var(--shadow-card); transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast);
+  }
+  .pcard:active { transform: scale(.98); }
+  .pcard[data-current="true"] { border-color: var(--brand-line); box-shadow: 0 0 0 1px rgba(255, 106, 31, .22), 0 18px 32px -22px rgba(255, 106, 31, .7); }
+  .pcard__canvas {
+    position: relative; height: 104px; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(82% 90% at 50% 50%, #101C2D 0%, #080D16 68%, #05080E 100%);
+    border-bottom: 1px solid var(--line);
+  }
+  .pcard__canvas::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size: 22px 22px; -webkit-mask-image: radial-gradient(70% 80% at 50% 50%, #000, transparent); mask-image: radial-gradient(70% 80% at 50% 50%, #000, transparent);
+  }
+  .pcard__canvas::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.09) 22%, rgba(255,255,255,.09) 78%, transparent); }
+  .pcard__canvas svg { position: relative; z-index: 1; }
+  .pcard__flag { position: absolute; left: 9px; top: 9px; z-index: 2; }
+  .pcard__plat { position: absolute; right: 9px; top: 9px; z-index: 2; }
+  .pcard__info { padding: 10px 12px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pcard__name { font-size: 15px; font-weight: 700; line-height: 1.3; }
+  .pcard__meta { margin-top: 2px; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .pcard__meta i { width: 3px; height: 3px; border-radius: 50%; background: var(--subtle); flex: none; }
+  .pcard__go { width: 28px; height: 28px; border-radius: 9px; background: var(--surface-2); display: grid; place-items: center; color: var(--muted); flex: none; }
+  .pcard__go .icon { width: 15px; height: 15px; }
+
+  .pcard--new { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(18, 26, 40, .45); border: 1px dashed rgba(255, 255, 255, .2); box-shadow: none; }
+  .pcard--new .plus { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--brand-soft); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(255, 106, 31, .22); }
+  .pcard--new .plus .icon { width: 22px; height: 22px; }
+  .pcard--new strong { font-size: 15px; font-weight: 650; color: var(--ink); }
+  .pcard--new span { font-size: 11px; color: var(--muted); }
+
+  .import {
+    margin-top: 14px; min-height: 68px; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;
+    background: linear-gradient(120deg, rgba(255, 106, 31, .1), rgba(255, 106, 31, 0) 52%), var(--surface);
+    border: 1px solid var(--line);
+  }
+  .import__ico { width: 42px; height: 42px; border-radius: 13px; flex: none; display: grid; place-items: center; background: var(--brand-soft); color: var(--accent); }
+  .import__t { font-size: 15px; font-weight: 650; line-height: 1.35; }
+  .import__s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .import .icon--go { width: 18px; height: 18px; color: var(--muted); margin-left: auto; }
+  .lib-note { margin: 12px 4px 0; font-size: 11px; color: var(--subtle); text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="lib-head">
+    <div>
+      <h1>准星库</h1>
+      <p>手游、端游的准星，都收在这里。</p>
+    </div>
+    <a class="icon-btn icon-btn--accent" href="editor.html" aria-label="新建准星">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg>
+    </a>
+  </header>
+
+  <main class="scroll">
+    <div class="seg" role="tablist" aria-label="准星来源">
+      <a href="presets.html" role="tab" aria-selected="true" data-active="true">我的预设 <b>3</b></a>
+      <a href="templates.html" role="tab" aria-selected="false">官方模板 <b>12</b></a>
+    </div>
+
+    <div class="pgrid">
+      <!-- 红点圈 · 当前 -->
+      <a class="pcard" href="editor.html" data-current="true" aria-label="红点圈，使用中，点击编辑">
+        <div class="pcard__canvas">
+          <span class="pcard__flag badge badge--brand"><i class="dot" style="width:5px;height:5px;box-shadow:none"></i>使用中</span>
+          <span class="pcard__plat plat plat--both">双端</span>
+          <svg width="96" height="88" viewBox="0 0 96 88" aria-hidden="true">
+            <g class="reticle-glow">
+              <circle cx="48" cy="44" r="22" fill="none" stroke="#000" stroke-width="7"/>
+              <circle cx="48" cy="44" r="22" fill="none" stroke="#FF3B30" stroke-width="4"/>
+              <circle cx="48" cy="44" r="6.8" fill="#000"/>
+              <circle cx="48" cy="44" r="4.6" fill="#FF3B30"/>
+            </g>
+          </svg>
+        </div>
+        <div class="pcard__info">
+          <div>
+            <div class="pcard__name">红点圈</div>
+            <div class="pcard__meta">点 + 环 <i></i> 18 dp</div>
+          </div>
+          <span class="pcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-pencil-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 竞技十字 -->
+      <a class="pcard" href="editor.html" aria-label="竞技十字，点击编辑">
+        <div class="pcard__canvas">
+          <span class="pcard__plat plat plat--pc">端游</span>
+          <svg width="96" height="88" viewBox="0 0 96 88" aria-hidden="true">
+            <g class="reticle-glow--cyan">
+              <g stroke="#000" stroke-width="6.4" stroke-linecap="round">
+                <path d="M48 12v23M48 53v23M16 44h23M57 44h23"/>
+              </g>
+              <g stroke="#00E5FF" stroke-width="3" stroke-linecap="round">
+                <path d="M48 12v23M48 53v23M16 44h23M57 44h23"/>
+              </g>
+              <circle cx="48" cy="44" r="1.8" fill="#00E5FF"/>
+            </g>
+          </svg>
+        </div>
+        <div class="pcard__info">
+          <div>
+            <div class="pcard__name">竞技十字</div>
+            <div class="pcard__meta">十字 <i></i> 28 dp</div>
+          </div>
+          <span class="pcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-pencil-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 高对比圆环 -->
+      <a class="pcard" href="editor.html" aria-label="高对比圆环，点击编辑">
+        <div class="pcard__canvas">
+          <span class="pcard__plat plat plat--mobile">手游</span>
+          <svg width="96" height="88" viewBox="0 0 96 88" aria-hidden="true">
+            <g class="reticle-glow--white">
+              <circle cx="48" cy="44" r="23" fill="none" stroke="#000" stroke-width="9"/>
+              <circle cx="48" cy="44" r="23" fill="none" stroke="#FFFFFF" stroke-width="4.6"/>
+              <circle cx="48" cy="44" r="2" fill="#FFFFFF"/>
+            </g>
+          </svg>
+        </div>
+        <div class="pcard__info">
+          <div>
+            <div class="pcard__name">高对比圆环</div>
+            <div class="pcard__meta">圆环 <i></i> 26 dp</div>
+          </div>
+          <span class="pcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-pencil-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 新建 -->
+      <a class="pcard pcard--new" href="editor.html" aria-label="新建预设">
+        <span class="plus"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        <strong>新建预设</strong>
+        <span>从空白开始调校</span>
+      </a>
+    </div>
+
+    <a class="import" href="code.html">
+      <span class="import__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-qrcode-outline"></use></svg></span>
+      <span class="grow">
+        <span class="import__t">导入准星码</span>
+        <span class="import__s" style="display:block">粘贴或扫描好友的 CrossCode</span>
+      </span>
+      <svg class="icon icon--go" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+    </a>
+
+    <p class="lib-note">免费版可保存 3 套自定义预设 · 长按卡片可重命名与复制</p>
+  </main>
+
+  <c-tabbar active="presets"></c-tabbar>
+</div>
+</body>
+</html>

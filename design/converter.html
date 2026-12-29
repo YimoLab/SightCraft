@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>灵敏度换算器 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .tool-head { flex: none; padding: 0 20px 13px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .tool-head h1 { font-size: 27px; font-weight: 750; letter-spacing: -.01em; line-height: 1.2; }
+  .tool-head p { margin-top: 5px; font-size: 13px; color: var(--muted); }
+  .econ {
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; margin-bottom: 4px; flex: none;
+    border-radius: 9px; background: var(--surface); border: 1px solid var(--line);
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; color: var(--ink-2);
+  }
+  .econ i { width: 5px; height: 5px; border-radius: 50%; background: var(--optic); }
+
+  /* 平台切换 + 游戏选择 */
+  .conv-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .plat-switch {
+    flex: none; display: flex; gap: 2px; padding: 0; height: 46px; box-sizing: border-box;
+    border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  }
+  .ps-btn {
+    min-width: 46px; height: 44px; padding: 0 8px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 650; color: var(--muted); transition: background var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+  .ps-btn[aria-selected="true"][data-platform="mobile"] { background: rgba(53, 208, 224, .14); color: #7FE6F0; box-shadow: inset 0 0 0 1px rgba(53, 208, 224, .34); }
+  .ps-btn[aria-selected="true"][data-platform="pc"] { background: rgba(245, 165, 36, .14); color: #F5B54A; box-shadow: inset 0 0 0 1px rgba(245, 165, 36, .32); }
+
+  .game-pick {
+    flex: 1 1 auto; min-width: 0; height: 46px; display: flex; align-items: center; gap: 7px; padding: 0 9px;
+    border-radius: 14px; background: var(--surface); border: 1px solid var(--line); text-align: left;
+  }
+  .game-pick__ico { width: 26px; height: 26px; border-radius: 9px; flex: none; display: grid; place-items: center; background: var(--brand-soft); color: var(--accent); }
+  .game-pick__ico svg { width: 16px; height: 16px; }
+  .game-pick__txt { display: block; min-width: 0; flex: 1 1 auto; }
+  .game-pick__k { display: block; font-size: 10px; line-height: 1.3; color: var(--muted); letter-spacing: .05em; white-space: nowrap; }
+  .game-pick__v { display: block; font-size: 13px; line-height: 1.35; font-weight: 650; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game-pick > .icon { width: 16px; height: 16px; color: var(--muted); flex: none; }
+
+  /* Inputs */
+  .conv { padding: 2px 13px; }
+  .dev { display: flex; align-items: center; gap: 9px; padding: 6px 0; }
+  .dev__label { width: 44px; flex: none; }
+  .dev__k { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; color: var(--muted); line-height: 1.4; }
+  .dev__v { display: block; font-size: 15px; font-weight: 700; line-height: 1.4; margin-top: 1px; }
+  .dev__v--accent { color: var(--accent); }
+  .field {
+    flex: 1 1 0; min-width: 0; height: 68px; padding: 4px 10px; border-radius: 12px;
+    background: #0B1220; border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center;
+    transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+  .field:focus-within { border-color: var(--brand-line); box-shadow: 0 0 0 2px rgba(255, 106, 31, .1); }
+  .field > span { display: block; font-size: 10px; line-height: 1.35; color: var(--muted); letter-spacing: .02em; white-space: nowrap; }
+  .field input {
+    width: 100%; min-height: 44px; border: 0; background: transparent; outline: none; padding: 0; margin: 0;
+    color: var(--ink); font-family: var(--font-mono); font-size: 20px; font-weight: 600; line-height: 1.3;
+    font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield;
+  }
+  .field input::-webkit-outer-spin-button, .field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .field--auto .auto { font-family: var(--font-mono); font-size: 15px; font-weight: 600; line-height: 1.6; color: var(--muted); letter-spacing: .04em; }
+
+  .swap-row { display: flex; align-items: center; gap: 10px; padding-left: 53px; height: 44px; }
+  .swap-row span { flex: 1; height: 1px; background: var(--line); }
+  .swap-btn {
+    width: 44px; height: 44px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--ink-2);
+    box-shadow: 0 8px 16px -10px rgba(0, 0, 0, .7); transition: transform var(--dur-fast) var(--ease), color var(--dur-fast);
+  }
+  .swap-btn:active { transform: scale(.92) rotate(180deg); color: var(--accent); }
+  .swap-btn svg { width: 19px; height: 19px; }
+
+  /* Result */
+  .result {
+    position: relative; margin-top: 10px; padding: 11px 16px 10px; border-radius: 20px; overflow: hidden;
+    background:
+      radial-gradient(70% 110% at 100% 0%, rgba(255, 106, 31, .26), transparent 62%),
+      linear-gradient(158deg, #1B2638 0%, #111927 58%, #0D141F 100%);
+    border: 1px solid rgba(255, 106, 31, .3);
+    box-shadow: 0 20px 40px -26px rgba(255, 106, 31, .55), inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+  .result::before { content: ""; position: absolute; right: -38px; top: -36px; width: 168px; height: 168px; border-radius: 50%; border: 1px dashed rgba(255, 255, 255, .13); pointer-events: none; }
+  .result__top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .result__main { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 1px; }
+  .result__num {
+    font-family: var(--font-mono); font-size: 60px; font-weight: 700; line-height: 1.04; letter-spacing: -.035em;
+    color: var(--accent); text-shadow: 0 0 28px rgba(255, 106, 31, .38); font-variant-numeric: tabular-nums;
+  }
+  .result__side { text-align: right; flex: none; padding-bottom: 8px; }
+  .result__side span { display: block; font-size: 10px; color: var(--muted); letter-spacing: .06em; }
+  .result__side b { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .result__formula {
+    position: relative; margin-top: 7px; padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, .09);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-family: var(--font-mono); font-size: 11px; color: var(--muted); letter-spacing: .01em;
+  }
+  .result__formula b { font-weight: 500; color: var(--ink-2); }
+
+  .ref { margin-top: 9px; }
+  .ref .section-head { margin-bottom: 7px; }
+  .ref .section-title { font-size: 13px; font-weight: 650; color: var(--ink-2); letter-spacing: .02em; }
+  .ref-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .ref-item { height: 56px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; transition: border-color var(--dur-fast), background var(--dur-fast); }
+  .ref-item span { font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: .01em; white-space: nowrap; }
+  .ref-item b { font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--ink); }
+  .ref-item[data-active="true"] { border-color: var(--brand-line); background: var(--brand-soft); }
+  .ref-item[data-active="true"] b { color: var(--accent); }
+
+  .conv-note { margin: 8px 3px 0; font-size: 11px; line-height: 1.6; color: var(--muted); }
+  .conv-actions { display: flex; gap: 9px; margin-top: 8px; }
+  .btn--md { min-height: 44px; height: 44px; border-radius: 13px; font-size: 13px; padding: 0 12px; gap: 6px; flex: 1; }
+  .btn--md .icon { width: 17px; height: 17px; }
+  .pro-tag { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--accent-ink); background: rgba(25, 11, 3, .18); padding: 1px 5px; border-radius: 5px; }
+
+  /* Bottom sheet */
+  .sheet-mask { position: absolute; inset: 0; z-index: 80; display: flex; flex-direction: column; justify-content: flex-end; }
+  .sheet-mask[hidden] { display: none; }
+  .sheet-backdrop { position: absolute; inset: 0; background: rgba(3, 7, 13, .7); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .sheet {
+    position: relative; z-index: 1; max-height: 78%; display: flex; flex-direction: column;
+    padding: 10px 16px 26px; border-radius: 24px 24px 0 0; background: #111A29;
+    border-top: 1px solid var(--line-strong); box-shadow: 0 -20px 50px rgba(0, 0, 0, .65);
+  }
+  .sheet__head { display: flex; align-items: center; justify-content: space-between; padding-left: 4px; }
+  .sheet__title { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+  .sheet-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 4px 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; flex: none; }
+  .sheet-tab { height: 44px; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--muted); }
+  .sheet-tab b { font-family: var(--font-mono); font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); color: var(--subtle); }
+  .sheet-tab[aria-selected="true"][data-sheet-platform="mobile"] { background: rgba(53, 208, 224, .13); color: #7FE6F0; box-shadow: inset 0 0 0 1px rgba(53, 208, 224, .32); }
+  .sheet-tab[aria-selected="true"][data-sheet-platform="pc"] { background: rgba(245, 165, 36, .13); color: #F5B54A; box-shadow: inset 0 0 0 1px rgba(245, 165, 36, .3); }
+  .sheet-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; scrollbar-width: none; padding: 1px; }
+  .sheet-list::-webkit-scrollbar { display: none; }
+  .sheet-game {
+    flex: none; width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 11px; text-align: left;
+    border-radius: 12px; background: #0B1220; border: 1px solid var(--line);
+  }
+  .sheet-game[aria-pressed="true"] { border-color: rgba(255, 106, 31, .38); background: rgba(255, 106, 31, .06); }
+  .sg__glyph {
+    width: 30px; height: 30px; border-radius: 9px; flex: none; display: grid; place-items: center;
+    font-size: 13px; font-weight: 800; color: #F8FAFC;
+    background: linear-gradient(145deg, var(--g1, #334155), var(--g2, #1E293B));
+    border: 1px solid rgba(255, 255, 255, .12);
+  }
+  .sg__txt { flex: 1 1 auto; min-width: 0; }
+  .sg__name { display: block; font-size: 13px; font-weight: 650; line-height: 1.4; color: var(--ink); }
+  .sg__meta { display: block; font-size: 10px; line-height: 1.4; color: var(--muted); }
+  .sg__check { width: 18px; height: 18px; flex: none; color: var(--accent); opacity: 0; }
+  .sheet-game[aria-pressed="true"] .sg__check { opacity: 1; }
+  .sheet-all { flex: none; min-height: 44px; margin-top: 4px; padding: 0 4px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .sheet-all .icon { width: 16px; height: 16px; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="tool-head">
+    <div>
+      <h1>灵敏度换算器</h1>
+      <p>换设备，不换手感。</p>
+    </div>
+    <span class="econ"><i id="modeDot"></i><span id="modeBadgeText">手游 · 陀螺仪</span></span>
+  </header>
+
+  <main class="scroll">
+
+    <div class="conv-bar">
+      <div class="plat-switch" role="tablist" aria-label="选择换算平台">
+        <button class="ps-btn" type="button" role="tab" data-platform="mobile" aria-selected="true">手游</button>
+        <button class="ps-btn" type="button" role="tab" data-platform="pc" aria-selected="false">端游</button>
+      </div>
+      <button class="game-pick" type="button" id="gamePick" aria-label="当前方案：和平精英，团队竞技，点击切换游戏">
+        <span class="game-pick__ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>
+        </span>
+        <span class="game-pick__txt">
+          <span class="game-pick__k" id="gameKicker">换算方案 · 手游</span>
+          <span class="game-pick__v" id="gameName">和平精英 · 团队竞技</span>
+        </span>
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+      </button>
+    </div>
+
+    <!-- 输入 -->
+    <section class="card conv" aria-label="输入当前与目标参数">
+      <div class="dev">
+        <div class="dev__label"><span class="dev__k">FROM</span><span class="dev__v">当前</span></div>
+        <label class="field">
+          <span id="f1Label">当前灵敏度 (%)</span>
+          <input id="in1" type="number" inputmode="decimal" min="1" step="1" value="300" aria-label="当前手机陀螺仪灵敏度百分比">
+        </label>
+        <label class="field">
+          <span id="f2Label">原机系数 (×)</span>
+          <input id="in2" type="number" inputmode="decimal" min="0.1" step="0.01" value="1.00" aria-label="原机陀螺仪系数">
+        </label>
+      </div>
+
+      <div class="swap-row">
+        <span></span>
+        <button class="swap-btn" type="button" id="swapBtn" aria-label="交换当前与目标参数">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v15M7 19l-3.5-3.5M7 19l3.5-3.5M17 20V5M17 5l-3.5 3.5M17 5l3.5 3.5"/></svg>
+        </button>
+        <span></span>
+      </div>
+
+      <div class="dev">
+        <div class="dev__label"><span class="dev__k">TO</span><span class="dev__v dev__v--accent">目标</span></div>
+        <label class="field">
+          <span id="f3Label">目标机系数 (×)</span>
+          <input id="in3" type="number" inputmode="decimal" min="0.1" step="0.01" value="1.12" aria-label="目标机陀螺仪系数">
+        </label>
+        <div class="field field--auto">
+          <span id="f4Label">目标灵敏度</span>
+          <span class="auto">自动计算</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 结果 -->
+    <section class="result" aria-label="换算结果">
+      <div class="result__top">
+        <span class="eyebrow">RECOMMENDED · 推荐灵敏度</span>
+        <span class="badge badge--brand">±5% 容差</span>
+      </div>
+      <div class="result__main">
+        <span class="result__num" id="recNum">268</span>
+        <div class="result__side">
+          <span>建议微调区间</span>
+          <b id="recRange">254 – 281</b>
+        </div>
+      </div>
+      <div class="result__formula">
+        <span id="formula">300 × 1.00 ÷ 1.12</span>
+        <b id="edpiOut">倍率 0.89×</b>
+      </div>
+    </section>
+
+    <!-- 参考表 -->
+    <section class="ref" aria-label="其他参数参考值">
+      <div class="section-head">
+        <h2 class="section-title" id="refTitle">同一手感 · 其他机型系数的推荐灵敏度</h2>
+      </div>
+      <div class="ref-grid" id="refGrid">
+        <div class="ref-item" data-k="1.00"><span>iPhone 15</span><b>300</b></div>
+        <div class="ref-item" data-k="1.04"><span>小米 14</span><b>288</b></div>
+        <div class="ref-item" data-k="1.12" data-active="true"><span>iQOO 12</span><b>268</b></div>
+        <div class="ref-item" data-k="1.20"><span>ROG 8</span><b>250</b></div>
+      </div>
+    </section>
+
+    <p class="conv-note" id="convNote">按「灵敏度 × 原机系数 ÷ 目标机系数」估算，机型系数为演示参考值（非官方），请以实机手感为准；本工具不修改游戏设置。</p>
+
+    <div class="conv-actions">
+      <button class="btn btn--ghost btn--md" type="button" id="saveBtn">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-bookmark-outline"></use></svg><span id="saveLabel">保存方案</span>
+      </button>
+      <a class="btn btn--tint btn--md" href="membership.html">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-share-outline"></use></svg>生成分享图 <span class="pro-tag">PRO</span>
+      </a>
+    </div>
+
+  </main>
+
+  <c-tabbar active="converter"></c-tabbar>
+
+  <!-- 游戏选择面板 -->
+  <div class="sheet-mask" id="sheetMask" hidden>
+    <button class="sheet-backdrop" type="button" data-close aria-label="关闭游戏选择"></button>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet__head">
+        <h2 class="sheet__title" id="sheetTitle">选择游戏</h2>
+        <button class="icon-btn" type="button" data-close aria-label="关闭">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+        </button>
+      </div>
+      <div class="sheet-tabs" role="tablist" aria-label="选择游戏平台">
+        <button class="sheet-tab" type="button" role="tab" data-sheet-platform="mobile" aria-selected="true">手游 <b>9</b></button>
+        <button class="sheet-tab" type="button" role="tab" data-sheet-platform="pc" aria-selected="false">端游 <b>6</b></button>
+      </div>
+      <div class="sheet-list" id="sheetList"></div>
+      <a class="sheet-all" href="games.html">查看游戏库与适配说明
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+      </a>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var GAMES = {
+    mobile: [
+      { id: 'hpjy', name: '和平精英', mode: '团队竞技', glyph: '和', c1: '#3D5A2A', c2: '#151D0F', values: ['300', '1.00', '1.12'] },
+      { id: 'valm', name: '无畏契约：源能行动', mode: '战术射击', glyph: '瓦', c1: '#5B2430', c2: '#1F0E13', values: ['120', '1.00', '1.12'] },
+      { id: 'aqtw', name: '暗区突围', mode: '战术撤离', glyph: '暗', c1: '#3B4A2E', c2: '#151B12', values: ['140', '1.00', '1.12'] },
+      { id: 'sjxd', name: '三角洲行动', mode: '全面战场', glyph: '三', c1: '#1F4E5A', c2: '#0D1F27', values: ['120', '1.00', '1.12'] },
+      { id: 'codm', name: '使命召唤手游', mode: '多人对战', glyph: 'C', c1: '#4B2E2A', c2: '#1C1110', values: ['110', '1.00', '1.12'] },
+      { id: 'cfm', name: 'CF手游', mode: '团队竞技', glyph: 'CF', c1: '#4A2A3A', c2: '#1B0F16', values: ['100', '1.00', '1.12'] },
+      { id: 'hyxd', name: '荒野行动', mode: '战术竞技', glyph: '荒', c1: '#3D3A22', c2: '#17160D', values: ['130', '1.00', '1.12'] },
+      { id: 'gnhero', name: '高能英雄', mode: '英雄竞技', glyph: '高', c1: '#2C3766', c2: '#12172B', values: ['150', '1.00', '1.12'] },
+      { id: 'xcp', name: '香肠派对', mode: '休闲竞技', glyph: '香', c1: '#5A3B22', c2: '#1E130B', values: ['90', '1.00', '1.12'] }
+    ],
+    pc: [
+      { id: 'valorant', name: '无畏契约', mode: '竞技', glyph: '瓦', c1: '#5B2430', c2: '#1F0E13', values: ['800', '0.32', '1600'] },
+      { id: 'cs2', name: '反恐精英2', mode: '竞技', glyph: 'CS', c1: '#5A431F', c2: '#1E160B', values: ['800', '1.00', '1600'] },
+      { id: 'delta', name: '三角洲行动', mode: '烽火地带', glyph: '三', c1: '#1F4E5A', c2: '#0D1F27', values: ['800', '0.80', '1600'] },
+      { id: 'apex', name: 'Apex 英雄', mode: '大逃杀', glyph: 'AP', c1: '#5A2A20', c2: '#1D0F0B', values: ['800', '1.20', '1600'] },
+      { id: 'ow2', name: '守望先锋2', mode: '快速模式', glyph: 'OW', c1: '#33415E', c2: '#121927', values: ['800', '4.00', '1600'] },
+      { id: 'pubg', name: '绝地求生', mode: '四排', glyph: '绝', c1: '#3A4525', c2: '#14190D', values: ['800', '1.10', '1600'] }
+    ]
+  };
+  var REFS = {
+    mobile: [
+      { label: 'iPhone 15', k: 1.00 },
+      { label: '小米 14', k: 1.04 },
+      { label: 'iQOO 12', k: 1.12 },
+      { label: 'ROG 8', k: 1.20 }
+    ],
+    pc: [
+      { label: 'DPI 800', k: 800 },
+      { label: 'DPI 1200', k: 1200 },
+      { label: 'DPI 1600', k: 1600 },
+      { label: 'DPI 2400', k: 2400 }
+    ]
+  };
+  var TEXT = {
+    mobile: {
+      badge: '手游 · 陀螺仪', dot: '#35D0E0', kicker: '换算方案 · 手游',
+      labels: ['当前灵敏度 (%)', '原机系数 (×)', '目标机系数 (×)', '目标灵敏度'],
+      aria: ['当前手机陀螺仪灵敏度百分比', '原机陀螺仪系数', '目标机陀螺仪系数', '目标灵敏度，自动计算'],
+      steps: ['1', '0.01', '0.01'], min: ['1', '0.1', '0.1'],
+      refTitle: '同一手感 · 其他机型系数的推荐灵敏度',
+      note: '按「灵敏度 × 原机系数 ÷ 目标机系数」估算，机型系数为演示参考值（非官方），请以实机手感为准；本工具不修改游戏设置。'
+    },
+    pc: {
+      badge: '端游 · eDPI', dot: '#F5A524', kicker: '换算方案 · 端游',
+      labels: ['鼠标 DPI', '游戏内灵敏度', '新鼠标 DPI', '目标灵敏度'],
+      aria: ['当前鼠标 DPI', '当前游戏内灵敏度', '目标鼠标 DPI', '目标灵敏度，自动计算'],
+      steps: ['50', '0.01', '50'], min: ['1', '0.001', '1'],
+      refTitle: '同一 eDPI 下，其他 DPI 的推荐灵敏度',
+      note: '按「游戏内灵敏度 × DPI」守恒估算，结果仅供微调参考。本工具不会修改游戏内设置，请手动输入验证。'
+    }
+  };
+
+  var state = { platform: 'mobile', gameId: 'hpjy' };
+  var lastGame = { mobile: 'hpjy', pc: 'valorant' };
+  var sheetOpen = false, sheetPlatform = 'mobile', lastFocus = null;
+
+  var in1 = document.getElementById('in1');
+  var in2 = document.getElementById('in2');
+  var in3 = document.getElementById('in3');
+  var recNum = document.getElementById('recNum');
+  var recRange = document.getElementById('recRange');
+  var formula = document.getElementById('formula');
+  var edpiOut = document.getElementById('edpiOut');
+  var refItems = document.querySelectorAll('.ref-item');
+  var psBtns = document.querySelectorAll('.ps-btn');
+  var sheetTabs = document.querySelectorAll('.sheet-tab');
+  var sheetMask = document.getElementById('sheetMask');
+  var sheetList = document.getElementById('sheetList');
+  var gamePick = document.getElementById('gamePick');
+  var saveBtn = document.getElementById('saveBtn');
+  var saveLabel = document.getElementById('saveLabel');
+  var saveTimer = null;
+
+  function findGame(p, id) {
+    var list = GAMES[p];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function fmtPc(v) { return v >= 10 ? v.toFixed(2) : v.toFixed(3); }
+  function fmtMobile(v) { return String(Math.round(v)); }
+
+  function resetSaved() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    saveBtn.dataset.saved = 'false';
+    saveLabel.textContent = '保存方案';
+  }
+
+  function applyPlatform(p) {
+    var t = TEXT[p];
+    state.platform = p;
+    psBtns.forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.platform === p)); });
+    document.getElementById('modeBadgeText').textContent = t.badge;
+    document.getElementById('modeDot').style.background = t.dot;
+    document.getElementById('gameKicker').textContent = t.kicker;
+    ['f1Label', 'f2Label', 'f3Label', 'f4Label'].forEach(function (id, i) { document.getElementById(id).textContent = t.labels[i]; });
+    [in1, in2, in3].forEach(function (el, i) { el.setAttribute('aria-label', t.aria[i]); el.step = t.steps[i]; el.min = t.min[i]; });
+    document.getElementById('refTitle').textContent = t.refTitle;
+    document.getElementById('convNote').textContent = t.note;
+  }
+
+  function updateGameLabel(g) {
+    document.getElementById('gameName').textContent = g.name + ' · ' + g.mode;
+    gamePick.setAttribute('aria-label', '当前方案：' + g.name + '，' + g.mode + '，点击切换游戏');
+  }
+
+  function recalc() {
+    var mode = state.platform, t = TEXT[mode];
+    var a = parseFloat(in1.value), b = parseFloat(in2.value), c = parseFloat(in3.value);
+    var valid = isFinite(a) && a > 0 && isFinite(b) && b > 0 && isFinite(c) && c > 0;
+    var refs = REFS[mode];
+    var active = false;
+
+    if (!valid) {
+      recNum.textContent = '—';
+      recRange.textContent = '请输入有效数值';
+      formula.textContent = '参数需为大于 0 的数字';
+      edpiOut.textContent = mode === 'mobile' ? '倍率 —' : 'eDPI —';
+      refItems.forEach(function (it, i) {
+        it.dataset.k = String(refs[i].k);
+        it.querySelector('span').textContent = refs[i].label;
+        it.querySelector('b').textContent = '—';
+        it.dataset.active = 'false';
+      });
+      return;
+    }
+
+    if (mode === 'mobile') {
+      var kFrom = b, kTo = c, recM = a * kFrom / kTo;
+      recNum.textContent = fmtMobile(recM);
+      recRange.textContent = fmtMobile(recM * 0.95) + ' – ' + fmtMobile(recM * 1.05);
+      formula.textContent = in1.value.trim() + ' × ' + in2.value.trim() + ' ÷ ' + in3.value.trim();
+      edpiOut.textContent = '倍率 ' + (kFrom / kTo).toFixed(2) + '×';
+      refItems.forEach(function (it, i) {
+        var r = refs[i];
+        it.dataset.k = String(r.k);
+        it.querySelector('span').textContent = r.label;
+        it.querySelector('b').textContent = fmtMobile(a * kFrom / r.k);
+        it.dataset.active = String(Math.abs(r.k - kTo) < 0.005);
+      });
+    } else {
+      var edpi = a * b, recP = edpi / c;
+      recNum.textContent = fmtPc(recP);
+      recRange.textContent = fmtPc(recP * 0.95) + ' – ' + fmtPc(recP * 1.05);
+      formula.textContent = in2.value.trim() + ' × ' + in1.value.trim() + ' ÷ ' + in3.value.trim();
+      edpiOut.textContent = 'eDPI ' + Math.round(edpi).toLocaleString('en-US');
+      refItems.forEach(function (it, i) {
+        var r = refs[i];
+        it.dataset.k = String(r.k);
+        it.querySelector('span').textContent = r.label;
+        it.querySelector('b').textContent = fmtPc(edpi / r.k);
+        it.dataset.active = String(Math.abs(r.k - c) < 0.5);
+      });
+    }
+  }
+
+  function loadGame(p, id) {
+    var g = findGame(p, id) || GAMES[p][0];
+    state.platform = p; state.gameId = g.id; lastGame[p] = g.id;
+    applyPlatform(p);
+    in1.value = g.values[0]; in2.value = g.values[1]; in3.value = g.values[2];
+    updateGameLabel(g);
+    resetSaved();
+    recalc();
+  }
+
+  function renderSheet(p) {
+    sheetPlatform = p;
+    sheetTabs.forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.sheetPlatform === p)); });
+    sheetList.replaceChildren();
+    GAMES[p].forEach(function (g) {
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'sheet-game'; btn.dataset.game = g.id;
+      btn.setAttribute('aria-pressed', String(state.platform === p && state.gameId === g.id));
+      var glyph = document.createElement('span');
+      glyph.className = 'sg__glyph'; glyph.textContent = g.glyph;
+      glyph.style.setProperty('--g1', g.c1); glyph.style.setProperty('--g2', g.c2);
+      var txt = document.createElement('span');
+      txt.className = 'sg__txt';
+      var name = document.createElement('span'); name.className = 'sg__name'; name.textContent = g.name;
+      var meta = document.createElement('span'); meta.className = 'sg__meta';
+      meta.textContent = g.mode + ' · ' + (p === 'mobile' ? '触屏 + 陀螺仪' : '鼠标 DPI + eDPI');
+      txt.appendChild(name); txt.appendChild(meta);
+      var check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      check.setAttribute('class', 'icon sg__check'); check.setAttribute('aria-hidden', 'true');
+      var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', 'icons.svg#ic-tabler-check-outline');
+      check.appendChild(use);
+      btn.appendChild(glyph); btn.appendChild(txt); btn.appendChild(check);
+      btn.addEventListener('click', function () { loadGame(p, g.id); closeSheet(); });
+      sheetList.appendChild(btn);
+    });
+  }
+
+  function openSheet() {
+    lastFocus = document.activeElement;
+    sheetOpen = true;
+    renderSheet(state.platform);
+    sheetMask.hidden = false;
+    var closeBtn = sheetMask.querySelector('.sheet__head .icon-btn');
+    if (closeBtn) closeBtn.focus();
+  }
+  function closeSheet() {
+    if (!sheetOpen) return;
+    sheetOpen = false;
+    sheetMask.hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  [in1, in2, in3].forEach(function (el) { el.addEventListener('input', recalc); });
+
+  psBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.dataset.platform === state.platform) return;
+      loadGame(b.dataset.platform, lastGame[b.dataset.platform]);
+    });
+  });
+
+  document.getElementById('swapBtn').addEventListener('click', function () {
+    var a = parseFloat(in1.value), b = parseFloat(in2.value), c = parseFloat(in3.value);
+    if (!(isFinite(a) && a > 0 && isFinite(b) && b > 0 && isFinite(c) && c > 0)) return;
+    if (state.platform === 'mobile') {
+      var rec = a * b / c;
+      in1.value = fmtMobile(rec);
+      in2.value = c.toFixed(2);
+      in3.value = b.toFixed(2);
+    } else {
+      in1.value = String(c);
+      in3.value = String(a);
+    }
+    recalc();
+  });
+
+  gamePick.addEventListener('click', openSheet);
+  sheetMask.addEventListener('click', function (e) {
+    if (e.target.closest('[data-close]')) closeSheet();
+  });
+  sheetTabs.forEach(function (t) {
+    t.addEventListener('click', function () { renderSheet(t.dataset.sheetPlatform); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && sheetOpen) closeSheet();
+  });
+
+  saveBtn.addEventListener('click', function () {
+    var on = saveBtn.dataset.saved !== 'true';
+    saveBtn.dataset.saved = String(on);
+    saveLabel.textContent = on ? '已保存 1 套方案' : '保存方案';
+    if (saveTimer) clearTimeout(saveTimer);
+    if (on) saveTimer = setTimeout(function () {
+      saveBtn.dataset.saved = 'false'; saveLabel.textContent = '保存方案'; saveTimer = null;
+    }, 1800);
+  });
+
+  // 初始平台 / 游戏：支持从游戏库带参数进入
+  var params = new URLSearchParams(location.search);
+  var p0 = params.get('platform') === 'pc' ? 'pc' : 'mobile';
+  var g0 = params.get('game');
+  loadGame(p0, (g0 && findGame(p0, g0)) ? g0 : lastGame[p0]);
+})();
+</script>
+</body>
+</html>

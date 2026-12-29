@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>训练报告 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .report-scroll { padding-top: 0; }
+
+  /* Summary strip */
+  .sum { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px 0 14px; }
+  .sum__i { text-align: center; position: relative; }
+  .sum__i + .sum__i::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 6px; width: 1px; background: var(--line); }
+  .sum__v { display: block; font-family: var(--font-mono); font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--ink); letter-spacing: -.01em; }
+  .sum__v small { font-family: var(--font-sans); font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .sum__k { display: block; font-size: 10px; color: var(--muted); letter-spacing: .06em; margin-top: 2px; }
+
+  /* Chart card */
+  .chart-card { padding: 14px 14px 12px; }
+  .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .chart-title { font-size: 13px; font-weight: 650; color: var(--ink-2); letter-spacing: .02em; }
+  .chart-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 13px; background: #0B1220; border: 1px solid var(--line); }
+  .chart-tabs button { height: 44px; padding: 0 11px; border-radius: 10px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  .chart-tabs button[data-active="true"] { background: var(--surface-3); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+  .chart-view { margin-top: 4px; }
+  .chart-view[hidden] { display: none; }
+  .chart-view svg { width: 100%; height: auto; display: block; }
+  .chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted); letter-spacing: .02em; }
+  .chart-foot b { color: var(--ok); font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
+  .chart-foot .icon { width: 12px; height: 12px; }
+
+  /* Records */
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 15px 2px 8px; }
+  .sec-head h2 { font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+  .sec-head span { font-size: 10px; color: var(--muted); letter-spacing: .04em; }
+  .recs { padding: 0; }
+  .rec { display: flex; align-items: center; gap: 11px; padding: 9px 13px; position: relative; min-height: 56px; }
+  .rec + .rec::before { content: ""; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--line); }
+  .rec__ico { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; background: #0B1220; border: 1px solid var(--line); }
+  .rec__ico svg { width: 24px; height: 24px; }
+  .rec__name { font-size: 15px; font-weight: 650; line-height: 1.35; }
+  .rec__sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .rec__best { margin-left: auto; text-align: right; flex: none; }
+  .rec__best b { display: block; font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.35; white-space: nowrap; }
+  .rec__best span { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-mono); font-size: 10px; color: var(--ok); margin-top: 1px; }
+  .rec__best span.i { color: var(--muted); }
+  .rec__best .icon { width: 11px; height: 11px; }
+  .report-note { margin: 12px 4px 0; text-align: center; font-size: 10px; color: var(--muted); letter-spacing: .03em; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="training.html" aria-label="返回训练大厅">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">训练报告</h1>
+    <span class="topbar__spacer"></span>
+  </header>
+
+  <main class="scroll report-scroll">
+
+    <!-- 概览 -->
+    <section class="sum" aria-label="近 30 天概览">
+      <div class="sum__i"><span class="sum__v">14<small>局</small></span><span class="sum__k">训练场次</span></div>
+      <div class="sum__i"><span class="sum__v">56<small>分钟</small></span><span class="sum__k">累计时长</span></div>
+      <div class="sum__i"><span class="sum__v">268<small>ms</small></span><span class="sum__k">平均反应</span></div>
+    </section>
+
+    <!-- 趋势 -->
+    <section class="card chart-card" aria-label="近 30 天趋势">
+      <div class="chart-head">
+        <h2 class="chart-title" id="chartTitle">平均反应时间</h2>
+        <div class="chart-tabs" role="tablist" aria-label="切换指标">
+          <button type="button" role="tab" data-chart="react" data-active="true" aria-selected="true">反应时</button>
+          <button type="button" role="tab" data-chart="acc" data-active="false" aria-selected="false">命中率</button>
+        </div>
+      </div>
+
+      <!-- 反应时 -->
+      <div class="chart-view" id="chart-react">
+        <svg viewBox="0 0 320 152" role="img" aria-label="反应时间趋势：近 8 次训练从 312 毫秒降到 268 毫秒">
+          <defs>
+            <linearGradient id="gReact" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FF7A33" stop-opacity=".28"/>
+              <stop offset="1" stop-color="#FF7A33" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <g stroke="rgba(255,255,255,.07)" stroke-width="1">
+            <line x1="34" y1="28" x2="318" y2="28"/>
+            <line x1="34" y1="74" x2="318" y2="74"/>
+            <line x1="34" y1="120" x2="318" y2="120"/>
+          </g>
+          <g fill="#93A3B8" font-family="Consolas, monospace" font-size="9">
+            <text x="0" y="32">320</text>
+            <text x="0" y="78">280</text>
+            <text x="0" y="124">240</text>
+            <text x="42" y="146" text-anchor="start">11/30</text>
+            <text x="118" y="146" text-anchor="middle">12/09</text>
+            <text x="194" y="146" text-anchor="middle">12/18</text>
+            <text x="308" y="146" text-anchor="end">12/29</text>
+          </g>
+          <path d="M42 38.4 L80 47.5 L118 56.5 L156 64.5 L194 73.5 L232 79.2 L270 83.8 L308 88.3 L308 120 L42 120 Z" fill="url(#gReact)"/>
+          <path d="M42 38.4 L80 47.5 L118 56.5 L156 64.5 L194 73.5 L232 79.2 L270 83.8 L308 88.3" fill="none" stroke="#FF7A33" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <g fill="#0A101A" stroke="#FF7A33" stroke-width="2">
+            <circle cx="42" cy="38.4" r="2.8"/>
+            <circle cx="80" cy="47.5" r="2.8"/>
+            <circle cx="118" cy="56.5" r="2.8"/>
+            <circle cx="156" cy="64.5" r="2.8"/>
+            <circle cx="194" cy="73.5" r="2.8"/>
+            <circle cx="232" cy="79.2" r="2.8"/>
+            <circle cx="270" cy="83.8" r="2.8"/>
+          </g>
+          <circle cx="308" cy="88.3" r="5.5" fill="rgba(255,122,51,.22)"/>
+          <circle cx="308" cy="88.3" r="3.2" fill="#FF7A33" stroke="#0A101A" stroke-width="1.6"/>
+          <g>
+            <rect x="252" y="48" width="62" height="24" rx="8" fill="#1A2435" stroke="rgba(255,255,255,.14)"/>
+            <text x="283" y="64" text-anchor="middle" fill="#F1F5F9" font-family="Consolas, monospace" font-size="10" font-weight="700">268 ms</text>
+          </g>
+        </svg>
+        <div class="chart-foot">
+          <span>近 8 次训练 · 11.30 – 12.29</span>
+          <b><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-arrow-up-outline"></use></svg>较首次快 44 ms</b>
+        </div>
+      </div>
+
+      <!-- 命中率 -->
+      <div class="chart-view" id="chart-acc" hidden>
+        <svg viewBox="0 0 320 152" role="img" aria-label="命中率趋势：近 8 次训练从 72% 提升到 87%">
+          <defs>
+            <linearGradient id="gAcc" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#35D0E0" stop-opacity=".24"/>
+              <stop offset="1" stop-color="#35D0E0" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <g stroke="rgba(255,255,255,.07)" stroke-width="1">
+            <line x1="34" y1="20" x2="318" y2="20"/>
+            <line x1="34" y1="70" x2="318" y2="70"/>
+            <line x1="34" y1="120" x2="318" y2="120"/>
+          </g>
+          <g fill="#93A3B8" font-family="Consolas, monospace" font-size="9">
+            <text x="6" y="24">90</text>
+            <text x="6" y="74">75</text>
+            <text x="6" y="124">60</text>
+            <text x="42" y="146" text-anchor="start">11/30</text>
+            <text x="118" y="146" text-anchor="middle">12/09</text>
+            <text x="194" y="146" text-anchor="middle">12/18</text>
+            <text x="308" y="146" text-anchor="end">12/29</text>
+          </g>
+          <path d="M42 80 L80 66.7 L118 56.7 L156 50 L194 40 L232 36.7 L270 33.3 L308 30 L308 120 L42 120 Z" fill="url(#gAcc)"/>
+          <path d="M42 80 L80 66.7 L118 56.7 L156 50 L194 40 L232 36.7 L270 33.3 L308 30" fill="none" stroke="#35D0E0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <g fill="#0A101A" stroke="#35D0E0" stroke-width="2">
+            <circle cx="42" cy="80" r="2.8"/>
+            <circle cx="80" cy="66.7" r="2.8"/>
+            <circle cx="118" cy="56.7" r="2.8"/>
+            <circle cx="156" cy="50" r="2.8"/>
+            <circle cx="194" cy="40" r="2.8"/>
+            <circle cx="232" cy="36.7" r="2.8"/>
+            <circle cx="270" cy="33.3" r="2.8"/>
+          </g>
+          <circle cx="308" cy="30" r="5.5" fill="rgba(53,208,224,.22)"/>
+          <circle cx="308" cy="30" r="3.2" fill="#35D0E0" stroke="#0A101A" stroke-width="1.6"/>
+          <g>
+            <rect x="252" y="46" width="60" height="24" rx="8" fill="#1A2435" stroke="rgba(255,255,255,.14)"/>
+            <text x="282" y="62" text-anchor="middle" fill="#F1F5F9" font-family="Consolas, monospace" font-size="10" font-weight="700">87%</text>
+          </g>
+        </svg>
+        <div class="chart-foot">
+          <span>近 8 次训练 · 11.30 – 12.29</span>
+          <b><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-arrow-up-outline"></use></svg>较首次提升 15%</b>
+        </div>
+      </div>
+    </section>
+
+    <!-- 各玩法最佳 -->
+    <div class="sec-head">
+      <h2>各玩法最佳</h2>
+      <span>近 30 天 · 共 14 局</span>
+    </div>
+    <section class="card recs" aria-label="各玩法最佳成绩">
+      <div class="rec">
+        <span class="rec__ico">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="2.6" fill="#FF7A33"/><circle cx="16.5" cy="7" r="1.8" fill="#FF7A33"/><circle cx="14" cy="16.5" r="2.1" fill="#FF7A33"/><circle cx="6" cy="16" r="1.2" fill="#FFB48A"/></svg>
+        </span>
+        <div class="grow">
+          <div class="rec__name">反应点靶</div>
+          <div class="rec__sub">8 局 · 平均 1,180 分</div>
+        </div>
+        <div class="rec__best">
+          <b>1,280 分</b>
+          <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-arrow-up-outline"></use></svg>+100</span>
+        </div>
+      </div>
+      <div class="rec">
+        <span class="rec__ico">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 18c4-1 5-9 10-8s4 8 8 3" stroke="#35D0E0" stroke-width="1.9" stroke-linecap="round"/><circle cx="17" cy="13" r="2.6" fill="#35D0E0"/></svg>
+        </span>
+        <div class="grow">
+          <div class="rec__name">跟枪追踪</div>
+          <div class="rec__sub">3 局 · 中速</div>
+        </div>
+        <div class="rec__best">
+          <b>82% 在靶</b>
+          <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-arrow-up-outline"></use></svg>+4%</span>
+        </div>
+      </div>
+      <div class="rec">
+        <span class="rec__ico">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="5" stroke="#FF7A33" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="#FF7A33"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="#FF7A33" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </span>
+        <div class="grow">
+          <div class="rec__name">微调点选</div>
+          <div class="rec__sub">2 局 · 60 秒</div>
+        </div>
+        <div class="rec__best">
+          <b>94% 精准</b>
+          <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-arrow-up-outline"></use></svg>+2%</span>
+        </div>
+      </div>
+      <div class="rec">
+        <span class="rec__ico">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="rgba(255,255,255,.18)" stroke-width="1.4"/><circle cx="12" cy="12" r="4.4" stroke="#FF7A33" stroke-width="1.8"/><circle cx="12" cy="12" r="1.5" fill="#FF7A33"/></svg>
+        </span>
+        <div class="grow">
+          <div class="rec__name">节奏点按</div>
+          <div class="rec__sub">1 局 · 中速</div>
+        </div>
+        <div class="rec__best">
+          <b>76% 完美</b>
+          <span class="i">— 首次记录</span>
+        </div>
+      </div>
+    </section>
+
+    <p class="report-note">训练记录仅保存在本机，最多保留 90 天 · 可在设置中清除</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  var tabs = document.querySelectorAll('.chart-tabs button');
+  var views = { react: document.getElementById('chart-react'), acc: document.getElementById('chart-acc') };
+  var title = document.getElementById('chartTitle');
+  tabs.forEach(function (b) {
+    b.addEventListener('click', function () {
+      tabs.forEach(function (x) {
+        var on = x === b;
+        x.dataset.active = String(on);
+        x.setAttribute('aria-selected', String(on));
+      });
+      views.react.hidden = b.dataset.chart !== 'react';
+      views.acc.hidden = b.dataset.chart !== 'acc';
+      title.textContent = b.dataset.chart === 'react' ? '平均反应时间' : '命中率';
+    });
+  });
+})();
+</script>
+</body>
+</html>

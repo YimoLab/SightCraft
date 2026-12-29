@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>引导 · 同一把枪，不同的手感</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="onboarding.css">
+</head>
+<body>
+<div class="screen ob">
+  <c-statusbar></c-statusbar>
+
+  <header class="ob-top">
+    <span class="ob-brand">
+      <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="#FF7A33" stroke-width="2.4"/><circle cx="11" cy="11" r="2.6" fill="#FF7A33"/></svg>
+      准星工坊
+    </span>
+    <a class="ob-skip" href="home.html">跳过</a>
+  </header>
+
+  <section class="ob-art" aria-label="准星样式预览">
+    <div class="ob-stage ob-stage--a">
+      <svg class="ob-figure" viewBox="0 0 350 286" aria-hidden="true">
+        <defs>
+          <radialGradient id="obGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#FF6A1F" stop-opacity=".26"/>
+            <stop offset="1" stop-color="#FF6A1F" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="175" cy="140" r="118" fill="url(#obGlow)"/>
+        <circle cx="175" cy="140" r="94" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="1" stroke-dasharray="2 9"/>
+        <path d="M175 20v22M175 238v22M55 140h22M273 140h22" stroke="rgba(255,255,255,.16)" stroke-width="1.2" stroke-linecap="round"/>
+
+        <!-- ghost style A: small cyan ring -->
+        <g transform="translate(86 78)" opacity=".9">
+          <circle r="17" fill="none" stroke="#000" stroke-width="5.4"/>
+          <circle r="17" fill="none" stroke="#00E5FF" stroke-width="2.6"/>
+          <circle r="2.4" fill="#00E5FF"/>
+        </g>
+        <!-- ghost style B: corner bracket -->
+        <g transform="translate(270 208)" fill="none" stroke="#FFD60A" stroke-width="2.8" stroke-linecap="round" opacity=".9">
+          <path d="M-16 -6H-5M-16 -6v11M16 -6H5M16 -6v11M-16 6H-5M-16 6v-11M16 6H5M16 6v-11"/>
+        </g>
+        <!-- ghost style C: thin cross -->
+        <g transform="translate(64 212)" opacity=".72">
+          <path d="M-16 0H-3M3 0H16M0 -16v13M0 3v13" stroke="#000" stroke-width="4.4" stroke-linecap="round"/>
+          <path d="M-16 0H-3M3 0H16M0 -16v13M0 3v13" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+        </g>
+
+        <!-- hero reticle (red dot ring) -->
+        <g transform="translate(175 140)">
+          <circle r="46" fill="none" stroke="#000000" stroke-width="14"/>
+          <circle r="46" fill="none" stroke="#FF3B30" stroke-width="8.4"/>
+          <circle r="15" fill="#000000"/>
+          <circle r="12.2" fill="#FF3B30"/>
+        </g>
+      </svg>
+      <span class="ob-pill ob-pill--1"><b>18</b> dp 大小</span>
+      <span class="ob-pill ob-pill--2"><b>3</b> dp 粗细</span>
+      <span class="ob-stage__tag">红点圈 · 预览</span>
+    </div>
+  </section>
+
+  <section class="ob-copy">
+    <h1>同一把枪，<br>不同的<em>手感</em>。</h1>
+    <p>准星的大小、粗细、形状与颜色，都会悄悄改变你的瞄准节奏。先找到属于自己的那一种。</p>
+  </section>
+
+  <footer class="ob-foot">
+    <div class="ob-foot__row">
+      <div class="ob-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+      <span class="ob-step">01 / 03</span>
+    </div>
+    <div class="ob-actions ob-actions--end">
+      <a class="btn btn--primary ob-next" href="onboarding-2.html">下一步
+        <svg class="icon icon--sm" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+      </a>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

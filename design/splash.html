@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>准星工坊 · 启动</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .splash { background: radial-gradient(120% 70% at 50% 22%, #1B2536 0%, #0A101A 58%, #05080E 100%); position: relative; overflow: hidden; }
+  .splash::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 42px 42px; -webkit-mask-image: radial-gradient(64% 50% at 50% 38%, #000, transparent); mask-image: radial-gradient(64% 50% at 50% 38%, #000, transparent); pointer-events: none; }
+  .splash::after { z-index: 3; background: rgba(255,255,255,.34); }
+  .splash__glow { position: absolute; left: 50%; top: 31%; width: 320px; height: 320px; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 106, 31, .2), transparent 64%); pointer-events: none; }
+  .splash__hit { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; padding-top: 48px; color: inherit; }
+
+  .splash__mark { position: relative; width: 116px; height: 116px; display: grid; place-items: center; }
+  .splash__mark::before { content: ""; position: absolute; inset: 0; border-radius: 30px; background: linear-gradient(160deg, #FF8A3D 0%, #FF6A1F 46%, #E84A0C 100%); box-shadow: 0 22px 46px -14px rgba(255, 106, 31, .55), inset 0 1px 0 rgba(255,255,255,.38), inset 0 -2px 0 rgba(0,0,0,.18); }
+  .splash__mark::after { content: ""; position: absolute; right: -26px; top: -26px; width: 62px; height: 62px; border-radius: 50%; border: 1px dashed rgba(255, 255, 255, .16); pointer-events: none; }
+  .splash__mark svg { position: relative; z-index: 1; width: 66px; height: 66px; }
+
+  .splash__brand { margin-top: 30px; text-align: center; }
+  .splash__name { font-size: 34px; font-weight: 800; letter-spacing: .08em; line-height: 1.2; color: var(--ink); padding-left: .08em; }
+  .splash__en { margin-top: 9px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .44em; color: var(--accent); padding-left: .44em; }
+  .splash__tag { margin-top: 22px; font-size: 15px; font-weight: 500; letter-spacing: .04em; color: var(--ink-2); }
+
+  .splash__orbits { position: absolute; left: 50%; top: 230px; width: 300px; height: 300px; transform: translateX(-50%); pointer-events: none; opacity: .55; }
+  .spin { transform-origin: 150px 150px; animation: spin 46s linear infinite; }
+  .spin--rev { animation: spinRev 64s linear infinite; }
+
+  .splash__foot { margin-top: auto; padding-bottom: 58px; text-align: center; }
+  .splash__dots { display: inline-flex; align-items: center; gap: 5px; height: 14px; }
+  .splash__dots i { width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .28); }
+  .splash__dots i:nth-child(2) { background: var(--accent); }
+  .splash__hint { margin-top: 12px; font-size: 11px; letter-spacing: .12em; color: var(--muted); }
+  .splash__ver { margin-top: 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; color: var(--subtle); }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spinRev { to { transform: rotate(-360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin, .spin--rev { animation: none; } }
+</style>
+</head>
+<body>
+<div class="screen splash">
+  <c-statusbar></c-statusbar>
+  <div class="splash__glow" aria-hidden="true"></div>
+
+  <a class="splash__hit" href="onboarding.html" aria-label="进入准星工坊引导">
+    <svg class="splash__orbits" viewBox="0 0 300 300" aria-hidden="true">
+      <g class="spin">
+        <circle cx="150" cy="150" r="118" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1" stroke-dasharray="2 9"/>
+        <circle cx="150" cy="32" r="3" fill="#FF7A33"/>
+      </g>
+      <g class="spin--rev">
+        <circle cx="150" cy="150" r="86" fill="none" stroke="rgba(255,122,51,.28)" stroke-width="1" stroke-dasharray="18 8"/>
+        <circle cx="214" cy="214" r="2.4" fill="#35D0E0"/>
+      </g>
+    </svg>
+
+    <span class="splash__mark" aria-hidden="true">
+      <svg viewBox="0 0 66 66">
+        <g fill="none" stroke="#1A0C04" stroke-linecap="round">
+          <circle cx="33" cy="33" r="19" stroke-width="4.6"/>
+          <path d="M33 24v18M24 33h18" stroke-width="4.6"/>
+        </g>
+        <circle cx="33" cy="33" r="8.4" fill="#1A0C04"/>
+        <circle cx="33" cy="33" r="4.6" fill="#FF7A33"/>
+      </svg>
+    </span>
+
+    <div class="splash__brand">
+      <div class="splash__name">准星工坊</div>
+      <div class="splash__en">SIGHTCRAFT</div>
+      <div class="splash__tag">把准星，调成你的样子。</div>
+    </div>
+
+    <div class="splash__foot">
+      <div class="splash__dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="splash__hint">轻触任意处继续</div>
+      <div class="splash__ver">V 1.0.0 · 本地优先</div>
+    </div>
+  </a>
+</div>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>引导 · 悬浮在你需要的地方</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="onboarding.css">
+</head>
+<body>
+<div class="screen ob">
+  <c-statusbar></c-statusbar>
+
+  <header class="ob-top">
+    <span class="ob-brand">
+      <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="#FF7A33" stroke-width="2.4"/><circle cx="11" cy="11" r="2.6" fill="#FF7A33"/></svg>
+      准星工坊
+    </span>
+    <a class="ob-skip" href="home.html">跳过</a>
+  </header>
+
+  <section class="ob-art" aria-label="悬浮层示意图">
+    <div class="ob-stage ob-stage--c">
+      <svg class="ob-world" viewBox="0 0 350 286" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="obSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#1C2540"/>
+            <stop offset=".48" stop-color="#5B3550"/>
+            <stop offset=".8" stop-color="#C9654A"/>
+            <stop offset="1" stop-color="#F0A25C"/>
+          </linearGradient>
+          <linearGradient id="obGround" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3A2433"/>
+            <stop offset="1" stop-color="#0B0A12"/>
+          </linearGradient>
+          <radialGradient id="obVig" cx="50%" cy="48%" r="72%">
+            <stop offset=".45" stop-color="#000" stop-opacity="0"/>
+            <stop offset="1" stop-color="#04070E" stop-opacity=".78"/>
+          </radialGradient>
+        </defs>
+        <rect width="350" height="286" fill="url(#obSky)"/>
+        <circle cx="252" cy="164" r="46" fill="#FFD8A0" opacity=".9"/>
+        <circle cx="252" cy="164" r="74" fill="#FFD8A0" opacity=".14"/>
+        <path d="M0 172 L44 146 L88 164 L142 132 L196 166 L246 148 L302 170 L350 152 V286 H0 Z" fill="#4B2E4A" opacity=".92"/>
+        <path d="M0 190 L62 172 L120 188 L190 170 L256 190 L310 178 L350 190 V286 H0 Z" fill="#2B2036"/>
+        <rect y="186" width="350" height="100" fill="url(#obGround)"/>
+        <!-- 场景里的远处目标 -->
+        <g opacity=".85">
+          <rect x="58" y="150" width="22" height="34" rx="3" fill="#171426"/>
+          <rect x="64" y="140" width="10" height="10" rx="2" fill="#171426"/>
+          <circle cx="128" cy="202" r="7" fill="none" stroke="#FFD60A" stroke-width="2"/>
+          <circle cx="226" cy="216" r="10" fill="none" stroke="#FF7A33" stroke-width="2.4"/>
+        </g>
+        <!-- 近景遮挡 -->
+        <path d="M0 286 V232 L70 210 L128 236 L180 214 L248 244 L306 224 L350 242 V286 Z" fill="#100D18"/>
+        <rect width="350" height="286" fill="url(#obVig)"/>
+      </svg>
+
+      <span class="ob-safe">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-shield-check-outline"></use></svg>
+        仅显示准星 · 不读取画面
+      </span>
+
+      <div class="ob-float" aria-hidden="true">
+        <span class="ob-float__grip"><i></i><i></i><i></i></span>
+        <svg viewBox="0 0 36 36">
+          <g>
+            <circle cx="18" cy="18" r="10" fill="none" stroke="#000" stroke-width="6"/>
+            <circle cx="18" cy="18" r="10" fill="none" stroke="#FF7A33" stroke-width="3.2"/>
+            <circle cx="18" cy="18" r="4.4" fill="#000"/>
+            <circle cx="18" cy="18" r="2.8" fill="#FF7A33"/>
+          </g>
+        </svg>
+        <span class="ob-float__label">悬浮窗 · 可拖动</span>
+      </div>
+      <span class="ob-floatwin-tag">OVERLAY · ON</span>
+    </div>
+  </section>
+
+  <section class="ob-copy">
+    <h1>悬浮在你<br><em>需要</em>的地方。</h1>
+    <p>授权「显示在其他应用上层」后，准星会以轻量悬浮窗停留在最上层；下拉通知栏，随时一键显隐。</p>
+  </section>
+
+  <footer class="ob-foot">
+    <div class="ob-foot__row">
+      <div class="ob-dots" aria-hidden="true"><i></i><i></i><i class="on"></i></div>
+      <span class="ob-step">03 / 03</span>
+    </div>
+    <div class="ob-actions">
+      <a class="ob-back" href="home.html">稍后再说</a>
+      <a class="btn btn--primary ob-next" href="permission.html">开启悬浮层
+        <svg class="icon icon--sm" aria-hidden="true"><use href="icons.svg#ic-tabler-shield-check-outline"></use></svg>
+      </a>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

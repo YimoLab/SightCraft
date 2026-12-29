@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>模板广场 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .cm-scroll { padding-top: 0; }
+
+  /* Weekly banner */
+  .weekly { position: relative; overflow: hidden; display: block; border-radius: 20px; padding: 15px 16px 14px; background: linear-gradient(135deg, #22150C 0%, #141C2B 58%, #0D1420 100%); border: 1px solid rgba(255, 122, 51, .28); box-shadow: var(--shadow-card); margin-bottom: 14px; }
+  .weekly::after { content: ""; position: absolute; right: -34px; top: -40px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 122, 51, .28), transparent 68%); pointer-events: none; }
+  .weekly__eyebrow { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .14em; color: var(--accent); }
+  .weekly__eyebrow .icon { width: 12px; height: 12px; }
+  .weekly h2 { font-size: 19px; font-weight: 700; letter-spacing: .01em; margin-top: 5px; }
+  .weekly p { font-size: 11px; color: var(--muted); margin-top: 3px; letter-spacing: .02em; }
+  .weekly__art { position: absolute; right: 12px; top: 26px; display: flex; align-items: center; gap: 4px; opacity: .95; pointer-events: none; }
+  .weekly__cta { display: inline-flex; align-items: center; gap: 4px; height: 44px; margin: 6px 0 -8px -5px; padding: 0 6px; font-size: 13px; font-weight: 650; color: var(--accent); }
+  .weekly__cta .icon { width: 15px; height: 15px; }
+
+  .cm-cats { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px 12px; padding: 0 20px 2px; }
+  .cm-cats::-webkit-scrollbar { display: none; }
+  .cm-cats .chip { flex: none; height: 44px; padding: 0 15px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .cm-cats .chip[data-active="true"] { background: var(--brand-soft); border-color: var(--brand-line); color: var(--accent); }
+  .cm-cats .chip b { font-family: var(--font-mono); font-size: 10px; font-weight: 500; opacity: .78; }
+  .cm-cats .chip[data-kind="plat"][data-active="true"] { background: rgba(53, 208, 224, .12); border-color: rgba(53, 208, 224, .34); color: #7FE6F0; }
+  .cm-cats .chip[data-kind="plat"][data-plat="pc"][data-active="true"] { background: rgba(245, 165, 36, .12); border-color: rgba(245, 165, 36, .3); color: #F5B54A; }
+
+  .cm-meta { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 9px; }
+  .cm-meta h3 { font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+  .cm-meta span { font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: .06em; }
+
+  .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  .ccard { display: block; border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); transition: transform var(--dur-fast) var(--ease); }
+  .ccard:active { transform: scale(.98); }
+  .ccard[hidden] { display: none; }
+  .ccard__canvas { position: relative; height: 88px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(84% 94% at 50% 48%, #101C2D 0%, #080D16 68%, #05080E 100%); border-bottom: 1px solid var(--line); }
+  .ccard__canvas::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size: 21px 21px; -webkit-mask-image: radial-gradient(70% 80% at 50% 50%, #000, transparent); mask-image: radial-gradient(70% 80% at 50% 50%, #000, transparent); }
+  .ccard__canvas svg { position: relative; z-index: 1; }
+  .ccard__flag { position: absolute; left: 8px; top: 8px; z-index: 2; }
+  .ccard__plat { position: absolute; right: 8px; top: 8px; z-index: 2; }
+  .ccard__body { padding: 9px 11px 10px; }
+  .ccard__name { font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ccard__author { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .cm-game { color: var(--subtle); overflow: hidden; text-overflow: ellipsis; }
+  .av { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #0A101A; flex: none; }
+  .ccard__stats { display: flex; align-items: center; gap: 10px; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .ccard__stats span { display: inline-flex; align-items: center; gap: 3px; }
+  .ccard__stats .icon { width: 12px; height: 12px; }
+  .ccard__stats .use { margin-left: auto; font-family: var(--font-sans); font-size: 11px; font-weight: 650; color: var(--accent); }
+  .cm-foot { margin: 13px 4px 0; text-align: center; font-size: 11px; line-height: 1.6; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="profile.html" aria-label="返回我的">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">模板广场</h1>
+    <span class="topbar__spacer"></span>
+  </header>
+
+  <main class="scroll cm-scroll">
+
+    <!-- 本周专题 -->
+    <section class="weekly" aria-label="本周专题">
+      <span class="weekly__eyebrow"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-flame-outline"></use></svg>本周专题 · WEEKLY</span>
+      <h2>少即是多：<br>极简点准星</h2>
+      <p>8 位创作者 · 14 套点准星灵感</p>
+      <a class="weekly__cta" href="editor.html">去创作同款<svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg></a>
+      <div class="weekly__art" aria-hidden="true">
+        <svg width="104" height="86" viewBox="0 0 110 90">
+          <defs>
+            <radialGradient id="wA" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF7A33" stop-opacity=".22"/><stop offset="1" stop-color="#FF7A33" stop-opacity="0"/></radialGradient>
+          </defs>
+          <circle cx="58" cy="44" r="42" fill="url(#wA)"/>
+          <g class="reticle-glow"><circle cx="40" cy="30" r="9" fill="none" stroke="#000" stroke-width="5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#FF7A33" stroke-width="2.6"/><circle cx="40" cy="30" r="2.8" fill="#FF7A33"/></g>
+          <g class="reticle-glow--cyan"><circle cx="72" cy="54" r="6" fill="#000"/><circle cx="72" cy="54" r="4" fill="#00E5FF"/></g>
+          <g class="reticle-glow--white"><path d="M86 24v10M81 29h10" stroke="#000" stroke-width="4.4" stroke-linecap="round"/><path d="M86 24v10M81 29h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 分类 -->
+    <div class="cm-cats" role="tablist" aria-label="按平台或玩法筛选模板">
+      <button type="button" class="chip" data-filter="all" data-active="true" aria-selected="true">全部 <b>8</b></button>
+      <button type="button" class="chip" data-kind="plat" data-plat="mobile" data-filter="plat:mobile" data-active="false" aria-selected="false">手游 <b>6</b></button>
+      <button type="button" class="chip" data-kind="plat" data-plat="pc" data-filter="plat:pc" data-active="false" aria-selected="false">端游 <b>3</b></button>
+      <button type="button" class="chip" data-kind="cat" data-cat="竞技" data-filter="cat:竞技" data-active="false" aria-selected="false">竞技 <b>2</b></button>
+      <button type="button" class="chip" data-kind="cat" data-cat="狙击" data-filter="cat:狙击" data-active="false" aria-selected="false">狙击 <b>1</b></button>
+      <button type="button" class="chip" data-kind="cat" data-cat="大逃杀" data-filter="cat:大逃杀" data-active="false" aria-selected="false">大逃杀 <b>2</b></button>
+      <button type="button" class="chip" data-kind="cat" data-cat="主播" data-filter="cat:主播" data-active="false" aria-selected="false">主播 <b>1</b></button>
+      <button type="button" class="chip" data-kind="cat" data-cat="高对比" data-filter="cat:高对比" data-active="false" aria-selected="false">高对比 <b>2</b></button>
+    </div>
+
+    <div class="cm-meta">
+      <h3>创作者精选</h3>
+      <span id="cmCount">8 EDITS · 本周</span>
+    </div>
+
+    <div class="cgrid" id="cgrid">
+
+      <!-- 1 霜刃细十字 -->
+      <a class="ccard" href="editor.html" data-plat="pc" data-cat=""竞技" aria-label="霜刃细十字，作者夜航员，2.4k 喜欢">
+        <div class="ccard__canvas">
+          <span class="ccard__plat plat plat--pc">端游</span>
+          <span class="ccard__flag badge badge--brand">编辑推荐</span>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <g class="reticle-glow--cyan">
+              <g stroke="#000" stroke-width="4.6" stroke-linecap="round"><path d="M38 8v22M38 46v22M8 38h22M46 38h22"/></g>
+              <g stroke="#00E5FF" stroke-width="2" stroke-linecap="round"><path d="M38 8v22M38 46v22M8 38h22M46 38h22"/></g>
+              <circle cx="38" cy="38" r="1.5" fill="#00E5FF"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ccard__body">
+          <div class="ccard__name">霜刃细十字</div>
+          <div class="ccard__author"><span class="av" style="background:#7DD3FC">夜</span>夜航员 <span class="cm-game">· 无畏契约</span></div>
+          <div class="ccard__stats">
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-heart-outline"></use></svg>2.4k</span>
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-download-outline"></use></svg>8.1k</span>
+            <span class="use">套用</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 2 霓虹心跳 -->
+      <a class="ccard" href="editor.html" data-plat="mobile" data-cat=""主播" aria-label="霓虹心跳，作者小满，1.9k 喜欢">
+        <div class="ccard__canvas">
+          <span class="ccard__plat plat plat--mobile">手游</span>
+          <span class="ccard__flag badge">主播</span>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <g class="reticle-glow">
+              <circle cx="38" cy="38" r="18" fill="none" stroke="#000" stroke-width="7.4"/>
+              <circle cx="38" cy="38" r="18" fill="none" stroke="#FF3B30" stroke-width="4"/>
+              <circle cx="38" cy="38" r="6.4" fill="#000"/><circle cx="38" cy="38" r="4.4" fill="#FFD60A"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ccard__body">
+          <div class="ccard__name">霓虹心跳</div>
+          <div class="ccard__author"><span class="av" style="background:#FDA4AF">小</span>小满 <span class="cm-game">· 和平精英</span></div>
+          <div class="ccard__stats">
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-heart-outline"></use></svg>1.9k</span>
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-download-outline"></use></svg>6.2k</span>
+            <span class="use">套用</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 3 沙丘三点 -->
+      <a class="ccard" href="editor.html" data-plat="both" data-cat=""大逃杀" aria-label="沙丘三点，作者沙丘，1.5k 喜欢">
+        <div class="ccard__canvas">
+          <span class="ccard__plat plat plat--both">双端</span>
+          <span class="ccard__flag badge">大逃杀</span>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <g class="reticle-glow" style="filter:drop-shadow(0 0 8px rgba(255,138,0,.5))">
+              <circle cx="38" cy="38" r="5" fill="#000"/><circle cx="38" cy="38" r="3.6" fill="#FFD60A"/>
+              <circle cx="38" cy="22" r="3" fill="#000"/><circle cx="38" cy="22" r="1.8" fill="#FFD60A"/>
+              <circle cx="38" cy="54" r="3" fill="#000"/><circle cx="38" cy="54" r="1.8" fill="#FFD60A"/>
+              <circle cx="22" cy="38" r="3" fill="#000"/><circle cx="22" cy="38" r="1.8" fill="#FFD60A"/>
+              <circle cx="54" cy="38" r="3" fill="#000"/><circle cx="54" cy="38" r="1.8" fill="#FFD60A"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ccard__body">
+          <div class="ccard__name">沙丘三点</div>
+          <div class="ccard__author"><span class="av" style="background:#FCD34D">沙</span>沙丘 <span class="cm-game">· 三角洲行动</span></div>
+          <div class="ccard__stats">
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-heart-outline"></use></svg>1.5k</span>
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-download-outline"></use></svg>4.8k</span>
+            <span class="use">套用</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 4 墨绿狙击线 -->
+      <a class="ccard" href="editor.html" data-plat="pc" data-cat=""狙击" aria-label="墨绿狙击线，作者老鹿，1.3k 喜欢">
+        <div class="ccard__canvas">
+          <span class="ccard__plat plat plat--pc">端游</span>
+          <span class="ccard__flag badge">狙击</span>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <g stroke="#000" stroke-width="4" stroke-linecap="round"><path d="M38 3v33M38 42v31M2 38h33M41 38h33"/></g>
+            <g stroke="#32D74B" stroke-width="1.6" stroke-linecap="round"><path d="M38 3v33M38 42v31M2 38h33M41 38h33"/></g>
+            <circle cx="38" cy="38" r="1.6" fill="#32D74B"/>
+          </svg>
+        </div>
+        <div class="ccard__body">
+          <div class="ccard__name">墨绿狙击线</div>
+          <div class="ccard__author"><span class="av" style="background:#86EFAC">鹿</span>老鹿 <span class="cm-game">· 反恐精英2</span></div>
+          <div class="ccard__stats">
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-heart-outline"></use></svg>1.3k</span>
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-download-outline"></use></svg>3.9k</span>
+            <span class="use">套用</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 5 雪地高对比 -->
+      <a class="ccard" href="editor.html" data-plat="mobile" data-cat=""高对比" aria-label="雪地高对比，作者白昼，1.1k 喜欢">
+        <div class="ccard__canvas">
+          <span class="ccard__plat plat plat--mobile">手游</span>
+          <span class="ccard__flag badge">高对比</span>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <g class="reticle-glow--white">
+              <circle cx="38" cy="38" r="16" fill="none" stroke="#000" stroke-width="7.6"/>
+              <circle cx="38" cy="38" r="16" fill="none" stroke="#FFFFFF" stroke-width="4.2"/>
+              <circle cx="38" cy="38" r="3.6" fill="#000"/><circle cx="38" cy="38" r="2.2" fill="#FFFFFF"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ccard__body">
+          <div class="ccard__name">雪地高对比</div>
+          <div class="ccard__author"><span class="av" style="background:#E2E8F0">昼</span>白昼 <span class="cm-game">· 暗区突围</span></div>
+          <div class="ccard__stats">
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-heart-outline"></use></svg>1.1k</span>
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-download-outline"></use></svg>2.7k</span>
+            <span class="use">套用</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 6 紫罗兰脉冲 -->
+      <a class="ccard" href="editor.html" data-plat="mobile" data-cat=""高对比" aria-label="紫罗兰脉冲，作者 Koi，980 喜欢">
+        <div class="ccard__canvas">
+          <span class="ccard__plat plat plat--mobile">手游</span>
+          <span class="ccard__flag badge">高对比</span>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <g style="filter:drop-shadow(0 0 8px rgba(191,90,242,.55))">
+              <circle cx="38" cy="38" r="13" fill="none" stroke="#000" stroke-width="6.6"/>
+              <circle cx="38" cy="38" r="13" fill="none" stroke="#BF5AF2" stroke-width="3"/>
+              <g stroke="#000" stroke-width="4.4" stroke-linecap="round"><path d="M38 9v8M38 59v8M9 38h8M59 38h8"/></g>
+              <g stroke="#BF5AF2" stroke-width="2" stroke-linecap="round"><path d="M38 9v8M38 59v8M9 38h8M59 38h8"/></g>
+              <circle cx="38" cy="38" r="2" fill="#BF5AF2"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ccard__body">
+          <div class="ccard__name">紫罗兰脉冲</div>
+          <div class="ccard__author"><span class="av" style="background:#D8B4FE">K</span>Koi <span class="cm-game">· 三角洲行动</span></div>
+          <div class="ccard__stats">
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-heart-outline"></use></svg>980</span>
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-download-outline"></use></svg>2.2k</span>
+            <span class="use">套用</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 7 橙光四角 -->
+      <a class="ccard" href="editor.html" data-plat="mobile" data-cat=""大逃杀" aria-label="橙光四角，作者阿七，870 喜欢">
+        <div class="ccard__canvas">
+          <span class="ccard__plat plat plat--mobile">手游</span>
+          <span class="ccard__flag badge">大逃杀</span>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <g fill="none" stroke="#FF8A00" stroke-width="3.4" stroke-linecap="round">
+              <path d="M16 31h14M16 31v9M60 31H46M60 31v9M16 45h14M16 45v-9M60 45H46M60 45v-9"/>
+            </g>
+            <circle cx="38" cy="38" r="1.8" fill="#FF8A00"/>
+          </svg>
+        </div>
+        <div class="ccard__body">
+          <div class="ccard__name">橙光四角</div>
+          <div class="ccard__author"><span class="av" style="background:#FDBA74">七</span>阿七 <span class="cm-game">· 和平精英</span></div>
+          <div class="ccard__stats">
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-heart-outline"></use></svg>870</span>
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-download-outline"></use></svg>1.9k</span>
+            <span class="use">套用</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 8 薄荷一点 -->
+      <a class="ccard" href="editor.html" data-plat="mobile" data-cat=""竞技" aria-label="薄荷一点，作者薄荷糖，760 喜欢">
+        <div class="ccard__canvas">
+          <span class="ccard__plat plat plat--mobile">手游</span>
+          <span class="ccard__flag badge">竞技</span>
+          <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+            <g class="reticle-glow">
+              <circle cx="38" cy="38" r="7" fill="#000"/><circle cx="38" cy="38" r="4.4" fill="#32D74B"/>
+              <path d="M24 38h6M46 38h6M38 24v6M38 46v6" stroke="#32D74B" stroke-width="2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ccard__body">
+          <div class="ccard__name">薄荷一点</div>
+          <div class="ccard__author"><span class="av" style="background:#6EE7B7">薄</span>薄荷糖 <span class="cm-game">· 使命召唤手游</span></div>
+          <div class="ccard__stats">
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-heart-outline"></use></svg>760</span>
+            <span><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-download-outline"></use></svg>1.5k</span>
+            <span class="use">套用</span>
+          </div>
+        </div>
+      </a>
+
+    </div>
+
+    <p class="cm-foot">每周五更新精选 · 所有模板均可进入编辑器调整后保存</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  var chips = document.querySelectorAll('.cm-cats .chip');
+  var cards = document.querySelectorAll('.ccard');
+  var count = document.getElementById('cmCount');
+  chips.forEach(function (c) {
+    c.addEventListener('click', function () {
+      chips.forEach(function (x) {
+        var on = x === c;
+        x.dataset.active = String(on);
+        x.setAttribute('aria-selected', String(on));
+      });
+      var filter = c.dataset.filter, shown = 0;
+      cards.forEach(function (card) {
+        var ok = true;
+        if (filter.indexOf('plat:') === 0) {
+          var p = filter.slice(5);
+          ok = card.dataset.plat === p || card.dataset.plat === 'both';
+        } else if (filter.indexOf('cat:') === 0) {
+          ok = card.dataset.cat === filter.slice(4);
+        }
+        card.hidden = !ok;
+        if (ok) shown++;
+      });
+      count.textContent = shown + ' EDITS · ' + (filter === 'all' ? '本周' : c.childNodes[0].textContent.trim());
+    });
+  });
+})();
+</script>
+</body>
+</html>

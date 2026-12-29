@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 design/tokens.css（D3）一致 -->
+    <color name="sc_background">#0A101A</color>
+    <color name="ic_launcher_background">#FF6A1F</color>
+</resources>

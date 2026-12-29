@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>本局结算 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .res-scroll { padding-top: 0; }
+
+  /* Hero */
+  .hero-res { position: relative; padding: 10px 0 16px; text-align: center; overflow: hidden; }
+  .hero-res__rings { position: absolute; left: 50%; top: 52%; width: 300px; height: 300px; margin: -150px 0 0 -150px; pointer-events: none; opacity: .9; }
+  .hero-res__badge { position: relative; display: inline-flex; align-items: center; gap: 5px; }
+  .hero-res__score { position: relative; display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 8px; }
+  .hero-res__num {
+    font-family: var(--font-mono); font-size: 68px; font-weight: 700; line-height: 1.08; letter-spacing: -.04em; color: var(--ink);
+    font-variant-numeric: tabular-nums; text-shadow: 0 0 34px rgba(255, 255, 255, .12);
+  }
+  .hero-res__unit { font-size: 15px; font-weight: 600; color: var(--muted); }
+  .hero-res__delta {
+    position: relative; display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; height: 30px; padding: 0 11px;
+    border-radius: 999px; background: var(--ok-soft); border: 1px solid rgba(61, 220, 132, .22); color: var(--ok);
+    font-size: 13px; font-weight: 600; letter-spacing: .01em;
+  }
+  .hero-res__delta .icon { width: 14px; height: 14px; }
+  .hero-res__delta em { font-style: normal; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .hero-res__mode { position: relative; margin-top: 9px; font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+
+  /* Stats */
+  .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
+  .stat-card { padding: 13px 14px 12px; border-radius: 18px; background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0) 50%), var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
+  .stat-card__k { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); letter-spacing: .05em; }
+  .stat-card__k i { width: 4px; height: 4px; border-radius: 50%; background: var(--subtle); }
+  .stat-card__v { display: flex; align-items: baseline; gap: 3px; margin-top: 5px; font-family: var(--font-mono); font-size: 21px; font-weight: 700; line-height: 1.25; color: var(--ink); letter-spacing: -.01em; }
+  .stat-card__v small { font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 1px; letter-spacing: 0; }
+  .stat-card__d { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 10px; color: var(--muted); letter-spacing: .02em; }
+  .stat-card__d.up { color: var(--ok); }
+  .stat-card__d .icon { width: 12px; height: 12px; }
+
+  /* Milestone */
+  .mile { margin-top: 12px; padding: 13px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+  .mile__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .mile__head span { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+  .mile__head b { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--ink); }
+  .mile__head b em { font-style: normal; color: var(--muted); font-weight: 500; }
+  .mile__track { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+  .mile__fill { display: block; height: 100%; width: 85%; border-radius: 2px; background: linear-gradient(90deg, #D9430E, #FF8A4C); }
+  .mile__foot { display: flex; justify-content: space-between; margin-top: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+
+  .res-link { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 44px; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .res-link .icon { width: 15px; height: 15px; }
+
+  .bottom-bar .btn--ghost { flex: 0 0 152px; }
+  .bottom-bar .btn--primary { flex: 1; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="training.html" aria-label="返回训练大厅">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">本局结算</h1>
+    <span class="topbar__spacer"></span>
+  </header>
+
+  <main class="scroll res-scroll">
+
+    <!-- 成绩主角 -->
+    <section class="hero-res" aria-label="本局得分">
+      <svg class="hero-res__rings" viewBox="0 0 300 300" fill="none" aria-hidden="true">
+        <circle cx="150" cy="150" r="118" stroke="rgba(255,255,255,.045)" stroke-width="1"/>
+        <circle cx="150" cy="150" r="88" stroke="rgba(255,106,31,.14)" stroke-width="1.2" stroke-dasharray="3 8"/>
+        <path d="M150 12v28M150 260v28M12 150h28M260 150h28" stroke="rgba(255,255,255,.12)" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M42 58l18 18M258 58l-18 18M42 242l18-18M258 242l-18-18" stroke="rgba(255,106,31,.2)" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+
+      <span class="hero-res__badge badge badge--brand">
+        <svg class="icon icon--xs" aria-hidden="true"><use href="icons.svg#ic-tabler-star-outline"></use></svg>NEW BEST · 新纪录
+      </span>
+
+      <div class="hero-res__score">
+        <span class="hero-res__num">1,280</span>
+        <span class="hero-res__unit">分</span>
+      </div>
+
+      <span class="hero-res__delta">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-arrow-up-outline"></use></svg>较上次 +180<em>· 已刷新个人最佳</em>
+      </span>
+
+      <p class="hero-res__mode">反应点靶 · 60 秒 · 标准靶面</p>
+    </section>
+
+    <!-- 数据 -->
+    <section class="res-grid" aria-label="本局详细数据">
+      <div class="stat-card">
+        <div class="stat-card__k">命中</div>
+        <div class="stat-card__v">13<small>次</small></div>
+        <div class="stat-card__d">共出手 15 次</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__k">命中率</div>
+        <div class="stat-card__v">87<small>%</small></div>
+        <div class="stat-card__d up">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-arrow-up-outline"></use></svg>高于近期平均 6%
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__k">平均反应</div>
+        <div class="stat-card__v">268<small>ms</small></div>
+        <div class="stat-card__d up">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-arrow-up-outline"></use></svg>比上一局快 24 ms
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__k">最高连击</div>
+        <div class="stat-card__v">×9</div>
+        <div class="stat-card__d">本局最长连续命中</div>
+      </div>
+    </section>
+
+    <!-- 下一里程碑 -->
+    <section class="mile" aria-label="下一里程碑">
+      <div class="mile__head">
+        <span>下一里程碑</span>
+        <b>1,280 <em>/ 1,500 分</em></b>
+      </div>
+      <div class="mile__track"><span class="mile__fill"></span></div>
+      <div class="mile__foot"><span>PB 1,280</span><span>还差 220 分</span></div>
+    </section>
+
+    <a class="res-link" href="report.html">查看完整训练报告
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+    </a>
+  </main>
+
+  <div class="bottom-bar">
+    <a class="btn btn--ghost" href="training.html">返回大厅</a>
+    <a class="btn btn--primary" href="train-play.html">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-refresh-outline"></use></svg>再来一局
+    </a>
+  </div>
+</div>
+</body>
+</html>

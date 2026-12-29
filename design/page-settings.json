@@ -1,0 +1,125 @@
+{
+  "screens": {
+    "home.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "presets.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "editor.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "profile.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "code.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "converter.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "training.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "train-play.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "train-result.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "report.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "templates.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "community.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "splash.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "membership.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "onboarding.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "onboarding-2.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "onboarding-3.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "permission.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "quick-controls.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "games.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    }
+  },
+  "format": "dsh-design-studio/page-settings@1"
+}

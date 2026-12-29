@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>反应点靶 · 训练中 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .screen--flush {
+    background:
+      radial-gradient(80% 46% at 50% 46%, rgba(34, 70, 102, .34) 0%, rgba(10, 18, 30, 0) 70%),
+      radial-gradient(60% 30% at 50% 106%, rgba(255, 106, 31, .13), transparent 72%),
+      #05080E;
+  }
+  /* Top bar */
+  .play-top { flex: none; height: 54px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; position: relative; z-index: 10; }
+  .play-mode { text-align: center; flex: 1; }
+  .play-mode strong { display: block; font-size: 15px; font-weight: 700; letter-spacing: .03em; line-height: 1.3; color: var(--ink); }
+  .play-mode span { display: block; font-size: 10px; color: var(--muted); letter-spacing: .08em; margin-top: 2px; }
+  .play-top .icon-btn { background: rgba(18, 26, 40, .72); border: 1px solid var(--line); backdrop-filter: blur(10px); }
+
+  /* HUD */
+  .hud { flex: none; padding: 8px 20px 6px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; position: relative; z-index: 5; }
+  .hud__k { display: block; font-size: 10px; letter-spacing: .12em; color: var(--muted); line-height: 1.4; }
+  .hud__score { display: block; font-family: var(--font-mono); font-size: 32px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .hud__time { text-align: right; }
+  .hud__time b { display: block; font-family: var(--font-mono); font-size: 22px; font-weight: 600; line-height: 1.4; letter-spacing: .01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .combo {
+    display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px 0 9px; margin-top: 10px; border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 106, 31, .22), rgba(255, 106, 31, .1));
+    border: 1px solid rgba(255, 122, 51, .42); color: #FFD2B8;
+    font-family: var(--font-mono); font-size: 15px; font-weight: 600; box-shadow: 0 8px 18px -12px rgba(255, 106, 31, .7);
+  }
+  .combo .icon { width: 15px; height: 15px; color: var(--accent); }
+  .combo small { font-family: var(--font-sans); font-size: 10px; font-weight: 600; color: var(--accent); letter-spacing: .04em; margin-right: 1px; }
+
+  /* Arena */
+  .arena {
+    position: relative; flex: 1 1 auto; min-height: 0; margin: 2px 0 0; overflow: hidden;
+  }
+  .arena::before { /* dot grid */
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, .09) 1.1px, transparent 1.3px);
+    background-size: 26px 26px; background-position: 6px 10px;
+    -webkit-mask-image: radial-gradient(72% 68% at 50% 48%, #000 30%, transparent 100%);
+    mask-image: radial-gradient(72% 68% at 50% 48%, #000 30%, transparent 100%);
+  }
+  .arena::after { /* optical rings */
+    content: ""; position: absolute; left: 50%; top: 48%; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .045); box-shadow: 0 0 0 46px rgba(255, 255, 255, .018), inset 0 0 60px rgba(56, 116, 168, .06);
+    pointer-events: none;
+  }
+  .arena__lane { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: linear-gradient(180deg, transparent, rgba(255,255,255,.07) 22%, rgba(255,255,255,.07) 78%, transparent); }
+  .arena__lane--h { left: 0; right: 0; top: 48%; bottom: auto; width: auto; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.07) 18%, rgba(255,255,255,.07) 82%, transparent); }
+
+  .target {
+    position: absolute; border-radius: 50%; animation: breathe 2.4s ease-in-out infinite;
+    background: radial-gradient(circle at 36% 30%, #FFD3AE 0%, #FF984F 30%, #F26A1B 68%, #C94A08 100%);
+    box-shadow: 0 0 0 6px rgba(255, 122, 51, .1), 0 0 28px rgba(255, 122, 51, .35), inset 0 -4px 9px rgba(110, 36, 0, .35);
+  }
+  .target::before { content: ""; position: absolute; inset: 22%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .38); }
+  .target::after { content: ""; position: absolute; inset: 41%; border-radius: 50%; background: rgba(255, 255, 255, .78); box-shadow: 0 0 8px rgba(255, 230, 210, .7); }
+  .target--a { width: 60px; height: 60px; left: 15%; top: 14%; animation-delay: -.2s; }
+  .target--b { width: 42px; height: 42px; right: 15%; top: 11%; animation-delay: -1.1s; }
+  .target--c { width: 36px; height: 36px; left: 23%; top: 63%; animation-delay: -.7s; }
+  .target--hit {
+    position: absolute; width: 50px; height: 50px; right: 20%; top: 58%;
+    border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle, rgba(255, 170, 110, .28), rgba(255, 122, 51, .06) 68%);
+    box-shadow: 0 0 0 2px rgba(255, 150, 90, .5), 0 0 0 9px rgba(255, 122, 51, .1);
+  }
+  .target--hit::before { content: ""; position: absolute; inset: 22%; border-radius: 50%; background: rgba(255, 255, 255, .82); box-shadow: 0 0 14px rgba(255, 190, 150, .8); }
+  .target--hit::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 1.5px solid rgba(255, 160, 100, .5); animation: ripple 1.4s ease-out infinite; }
+  .hit-pop {
+    position: absolute; right: 12%; top: 52%; font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: #FFD2B8; letter-spacing: .01em;
+    text-shadow: 0 2px 16px rgba(255, 106, 31, .8); animation: pop 1.4s ease-out infinite;
+  }
+
+  .crosshair { position: absolute; left: 50%; top: 48%; width: 54px; height: 54px; margin: -27px 0 0 -27px; z-index: 4; filter: drop-shadow(0 0 7px rgba(255, 59, 48, .65)); animation: drift 6s ease-in-out infinite; }
+
+  @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+  @keyframes ripple { 0% { transform: scale(.82); opacity: .85; } 100% { transform: scale(1.3); opacity: 0; } }
+  @keyframes pop { 0% { transform: translateY(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-18px); opacity: 0; } }
+  @keyframes drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(4px, -4px); } }
+
+  /* Bottom */
+  .play-foot {
+    flex: none; position: relative; z-index: 6; padding: 10px 20px 36px;
+    background: linear-gradient(180deg, rgba(5, 8, 14, 0) 0%, rgba(5, 8, 14, .92) 30%, #05080E 100%);
+  }
+  .progress__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+  .progress__head span { font-size: 10px; letter-spacing: .08em; color: var(--muted); }
+  .progress__head b { font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--ink-2); }
+  .progress__track { position: relative; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+  .progress__fill { display: block; height: 100%; width: 71%; border-radius: 2px; background: linear-gradient(90deg, #F25A17, #FF9354); box-shadow: 0 0 12px rgba(255, 106, 31, .7); }
+  .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 13px; }
+  .pf { position: relative; text-align: center; }
+  .pf + .pf::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 1px; background: var(--line); }
+  .pf b { display: block; font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+  .pf b small { font-family: var(--font-sans); font-size: 10px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .pf span { display: block; font-size: 10px; color: var(--muted); letter-spacing: .06em; margin-top: 1px; }
+
+  /* Pause layer */
+  .pause-layer {
+    position: absolute; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 32px;
+    background: rgba(4, 8, 14, .74); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .play-paused .pause-layer { display: flex; }
+  .pause-card { width: 100%; max-width: 310px; text-align: center; padding: 26px 22px 22px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .9); }
+  .pause-card__ico { width: 56px; height: 56px; border-radius: 18px; margin: 0 auto 14px; display: grid; place-items: center; background: var(--brand-soft); color: var(--accent); }
+  .pause-card__ico .icon { width: 26px; height: 26px; }
+  .pause-card h2 { font-size: 27px; font-weight: 750; line-height: 1.25; }
+  .pause-card p { font-size: 13px; color: var(--muted); margin: 6px 0 18px; line-height: 1.6; }
+  .pause-card .btn { width: 100%; }
+  .pause-card a.btn { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="screen screen--flush play" id="play">
+
+  <c-statusbar></c-statusbar>
+
+  <header class="play-top">
+    <a class="icon-btn" href="training.html" aria-label="结束本局并返回训练大厅">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+    </a>
+    <div class="play-mode">
+      <strong>反应点靶</strong>
+      <span>60 秒 · 单靶 · 标准靶面</span>
+    </div>
+    <button class="icon-btn" type="button" id="pauseBtn" aria-label="暂停训练">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-player-pause-outline"></use></svg>
+    </button>
+  </header>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div>
+      <span class="hud__k">得分 SCORE</span>
+      <b class="hud__score">1,280</b>
+    </div>
+    <div class="combo" aria-label="当前连击 9 次">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-flame-outline"></use></svg>
+      <small>连击</small>×9
+    </div>
+    <div class="hud__time">
+      <span class="hud__k">剩余时间</span>
+      <b>00:42.8</b>
+    </div>
+  </div>
+
+  <!-- Arena -->
+  <main class="arena" aria-label="训练区域：四个目标，准星位于中央">
+    <span class="arena__lane"></span>
+    <span class="arena__lane arena__lane--h"></span>
+
+    <div class="target target--a" aria-hidden="true"></div>
+    <div class="target target--b" aria-hidden="true"></div>
+    <div class="target target--c" aria-hidden="true"></div>
+    <div class="target--hit" aria-hidden="true"></div>
+    <span class="hit-pop" aria-hidden="true">+120</span>
+
+    <svg class="crosshair" viewBox="0 0 54 54" aria-hidden="true">
+      <circle cx="27" cy="27" r="15" fill="none" stroke="#000000" stroke-width="6.2"/>
+      <circle cx="27" cy="27" r="15" fill="none" stroke="#FF3B30" stroke-width="3.4"/>
+      <circle cx="27" cy="27" r="5" fill="#000000"/>
+      <circle cx="27" cy="27" r="3.4" fill="#FF3B30"/>
+    </svg>
+  </main>
+
+  <!-- Bottom HUD -->
+  <footer class="play-foot">
+    <div class="progress__head">
+      <span>本局进度</span>
+      <b>00:42.8 / 01:00.0</b>
+    </div>
+    <div class="progress__track" role="progressbar" aria-valuenow="71" aria-valuemin="0" aria-valuemax="100" aria-label="本局进度 71%">
+      <span class="progress__fill"></span>
+    </div>
+    <div class="pf-stats">
+      <div class="pf"><b>13<small>次</small></b><span>命中</span></div>
+      <div class="pf"><b>87<small>%</small></b><span>命中率</span></div>
+      <div class="pf"><b>268<small>ms</small></b><span>平均反应</span></div>
+    </div>
+  </footer>
+
+  <!-- 暂停遮罩 -->
+  <div class="pause-layer" role="dialog" aria-modal="true" aria-label="训练已暂停">
+    <div class="pause-card">
+      <span class="pause-card__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-player-pause-outline"></use></svg></span>
+      <h2>已暂停</h2>
+      <p>计时与目标已静止。<br>调整一下呼吸，再继续。</p>
+      <button class="btn btn--primary" type="button" id="resumeBtn">继续训练</button>
+      <a class="btn btn--ghost" href="training.html">结束本局</a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var play = document.getElementById('play');
+  document.getElementById('pauseBtn').addEventListener('click', function () { play.classList.add('play-paused'); });
+  document.getElementById('resumeBtn').addEventListener('click', function () { play.classList.remove('play-paused'); });
+})();
+</script>
+</body>
+</html>

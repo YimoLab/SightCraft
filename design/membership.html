@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>准星工坊 Pro · 会员</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .pro-scroll { padding-top: 0; }
+
+  /* Hero */
+  .mhero { position: relative; overflow: hidden; border-radius: 22px; padding: 16px 18px 15px; background: linear-gradient(150deg, #2A160A 0%, #1A1C2A 55%, #101827 100%); border: 1px solid rgba(255, 122, 51, .26); box-shadow: var(--shadow-card); margin-bottom: 12px; }
+  .mhero__eyebrow { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .18em; color: var(--accent); }
+  .mhero__eyebrow .icon { width: 12px; height: 12px; fill: var(--accent); stroke: var(--accent); }
+  .mhero h1 { font-size: 25px; font-weight: 800; letter-spacing: .01em; line-height: 1.24; margin-top: 6px; }
+  .mhero h1 em { font-style: normal; color: var(--accent); }
+  .mhero p { font-size: 13px; line-height: 1.55; color: var(--ink-2); margin-top: 5px; max-width: 236px; }
+  .mhero__art { position: absolute; right: -26px; top: -18px; width: 168px; height: 168px; pointer-events: none; opacity: .9; }
+  .mhero__ring { position: absolute; right: 16px; bottom: -74px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 122, 51, .25), transparent 66%); pointer-events: none; }
+  .mhero__trial { display: inline-flex; align-items: center; gap: 6px; margin-top: 11px; padding: 5px 10px; border-radius: 999px; background: rgba(61, 220, 132, .1); border: 1px solid rgba(61, 220, 132, .25); font-size: 11px; font-weight: 600; color: var(--ok); letter-spacing: .02em; }
+  .mhero__trial .icon { width: 13px; height: 13px; }
+
+  /* Benefits */
+  .ben-title { font-size: 15px; font-weight: 700; letter-spacing: .01em; margin: 0 2px 7px; }
+  .bens { padding: 1px 14px; margin-bottom: 11px; }
+  .ben { display: flex; align-items: flex-start; gap: 11px; padding: 7px 0; }
+  .ben + .ben { border-top: 1px solid var(--line); }
+  .ben__ico { width: 32px; height: 32px; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--brand-soft); color: var(--accent); margin-top: 2px; }
+  .ben__ico .icon { width: 18px; height: 18px; }
+  .ben__name { font-size: 15px; font-weight: 650; line-height: 1.32; }
+  .ben__note { font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 1px; }
+  .ben__tag { margin-left: auto; flex: none; margin-top: 3px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; color: var(--accent); letter-spacing: .05em; padding: 2px 7px; border-radius: 6px; background: var(--brand-soft); border: 1px solid var(--brand-line); }
+
+  /* Plans */
+  .plan-title { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 6px; }
+  .plan-title h2 { font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+  .plan-title span { font-size: 11px; color: var(--muted); }
+  .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .plan { position: relative; display: block; text-align: left; padding: 10px 13px 10px; border-radius: 16px; background: var(--surface); border: 1.5px solid var(--line); transition: border-color var(--dur-fast), background var(--dur-fast); cursor: pointer; }
+  .plan[data-active="true"] { border-color: var(--brand); background: linear-gradient(180deg, rgba(255, 106, 31, .12), rgba(255, 106, 31, .04)); }
+  .plan__name { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .plan__price { display: flex; align-items: baseline; gap: 2px; margin-top: 2px; }
+  .plan__price b { font-family: var(--font-mono); font-size: 22px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; color: var(--ink); }
+  .plan__price i { font-style: normal; font-size: 11px; color: var(--muted); margin-left: 1px; }
+  .plan__note { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .plan__tick { position: absolute; right: 10px; top: 10px; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; color: transparent; }
+  .plan__tick .icon { width: 13px; height: 13px; }
+  .plan[data-active="true"] .plan__tick { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+  .plan__save { position: absolute; right: 10px; top: 36px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+
+  .pro-fine { margin: 9px 4px 0; font-size: 11px; line-height: 1.6; color: var(--muted); text-align: center; }
+  .pro-fine b { color: var(--ok); font-weight: 600; }
+  .pro-links { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 2px; }
+  .pro-links button { height: 44px; padding: 0 4px; font-size: 11px; font-weight: 600; color: var(--ink-2); }
+  .pro-links i { width: 1px; height: 11px; background: var(--line-strong); }
+
+  .toast { position: fixed; left: 50%; bottom: 108px; transform: translate(-50%, 8px); background: #1E2A3C; color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px; padding: 10px 16px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; white-space: nowrap; z-index: 5; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="profile.html" aria-label="返回我的">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">准星工坊 Pro</h1>
+    <span class="topbar__spacer"></span>
+  </header>
+
+  <main class="scroll pro-scroll">
+
+    <!-- Hero -->
+    <section class="mhero">
+      <div class="mhero__ring" aria-hidden="true"></div>
+      <svg class="mhero__art" viewBox="0 0 168 168" aria-hidden="true">
+        <circle cx="112" cy="58" r="54" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1"/>
+        <circle cx="112" cy="58" r="38" fill="none" stroke="rgba(255,122,51,.5)" stroke-width="1.4" stroke-dasharray="3 7"/>
+        <g class="reticle-glow">
+          <circle cx="112" cy="58" r="22" fill="none" stroke="#000" stroke-width="8"/>
+          <circle cx="112" cy="58" r="22" fill="none" stroke="#FF7A33" stroke-width="4.4"/>
+          <circle cx="112" cy="58" r="7.5" fill="#000"/><circle cx="112" cy="58" r="5" fill="#FF7A33"/>
+        </g>
+        <path d="M64 30l10 10M150 104l-10-10M74 104l8-8" stroke="rgba(255,255,255,.22)" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      <span class="mhero__eyebrow"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-star-outline"></use></svg>SIGHTCRAFT PRO</span>
+      <h1>把准星，<br>调到<em>极致</em>。</h1>
+      <p>解锁全部创作能力，让每一套手感都被认真对待。</p>
+    </section>
+
+    <!-- Benefits -->
+    <h2 class="ben-title">Pro 包含什么</h2>
+    <section class="card bens" aria-label="Pro 会员权益">
+      <div class="ben">
+        <span class="ben__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-adjustments-outline"></use></svg></span>
+        <div class="grow">
+          <div class="ben__name">无限自定义预设</div>
+          <div class="ben__note">免费版 3 套上限，Pro 想存多少存多少</div>
+        </div>
+        <span class="ben__tag">不限量</span>
+      </div>
+      <div class="ben">
+        <span class="ben__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-palette-outline"></use></svg></span>
+        <div class="grow">
+          <div class="ben__name">全量 PRO 官方模板</div>
+          <div class="ben__note">6 套 PRO 进阶调校 + 每周五新增模板</div>
+        </div>
+        <span class="ben__tag">6 套</span>
+      </div>
+      <div class="ben">
+        <span class="ben__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-share-outline"></use></svg></span>
+        <div class="grow">
+          <div class="ben__name">高清卡片与分享图</div>
+          <div class="ben__note">去水印导出准星卡片，支持 4K 分辨率</div>
+        </div>
+        <span class="ben__tag">4K</span>
+      </div>
+      <div class="ben">
+        <span class="ben__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-refresh-outline"></use></svg></span>
+        <div class="grow">
+          <div class="ben__name">多设备云同步</div>
+          <div class="ben__note">手游与端游预设、训练报告跨设备同步</div>
+        </div>
+        <span class="ben__tag">云端</span>
+      </div>
+    </section>
+
+    <!-- Plans -->
+    <div class="plan-title">
+      <h2>选择方案</h2>
+      <span>可随时取消</span>
+    </div>
+    <section class="plans" role="radiogroup" aria-label="会员方案">
+      <button type="button" class="plan" role="radio" data-plan="month" aria-checked="false" data-active="false">
+        <div class="plan__name">连续包月</div>
+        <div class="plan__price"><b>12</b><i>元 / 月</i></div>
+        <div class="plan__note">按月续费，灵活试用</div>
+        <span class="plan__tick"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span>
+      </button>
+      <button type="button" class="plan" role="radio" data-plan="year" aria-checked="true" data-active="true">
+        <div class="plan__name">连续包年</div>
+        <div class="plan__price"><b>68</b><i>元 / 年</i></div>
+        <div class="plan__note">折合 5.7 元 / 月</div>
+        <span class="plan__save">省 53%</span>
+        <span class="plan__tick"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-check-outline"></use></svg></span>
+      </button>
+    </section>
+
+    <p class="pro-fine"><b>先免费试用 7 天</b>，到期后按所选方案自动续费，可随时取消。<br>演示版本不会产生真实扣费。</p>
+  </main>
+
+  <footer class="bottom-bar">
+    <button type="button" class="btn btn--primary btn--block" id="buyBtn">立即开通 · 年付 ¥68/年</button>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  var plans = document.querySelectorAll('.plan');
+  var buy = document.getElementById('buyBtn');
+  var toast = document.getElementById('toast');
+  var labels = {
+    month: '立即开通 · 月付 ¥12/月',
+    year: '立即开通 · 年付 ¥68/年'
+  };
+  var timer = null;
+  function say(msg) {
+    toast.textContent = msg;
+    toast.classList.add('on');
+    clearTimeout(timer);
+    timer = setTimeout(function () { toast.classList.remove('on'); }, 2200);
+  }
+  plans.forEach(function (p) {
+    p.addEventListener('click', function () {
+      plans.forEach(function (x) {
+        var on = x === p;
+        x.dataset.active = String(on);
+        x.setAttribute('aria-checked', String(on));
+      });
+      buy.textContent = labels[p.dataset.plan];
+    });
+  });
+  buy.addEventListener('click', function () {
+    say('演示原型：支付流程未接入');
+  });
+})();
+</script>
+</body>
+</html>

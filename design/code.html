@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>准星码 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .code-scroll { padding-top: 2px; }
+  .seg2 {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 13px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 15px;
+  }
+  .seg2 button { height: 44px; border-radius: 11px; font-size: 13px; font-weight: 650; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg2 button[data-active="true"] { background: var(--surface-3); color: var(--ink); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .06); }
+
+  /* Share ticket */
+  .ticket {
+    position: relative; border-radius: 22px; padding: 15px 16px 0;
+    background:
+      radial-gradient(70% 46% at 88% -4%, rgba(255, 106, 31, .22), transparent 68%),
+      linear-gradient(156deg, #18243A 0%, #101928 48%, #0C131F 100%);
+    border: 1px solid rgba(255, 106, 31, .26);
+    box-shadow: 0 22px 44px -26px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+  .ticket__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+  .ticket__brand { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .16em; color: var(--ink-2); }
+  .ticket__brand svg { width: 18px; height: 18px; }
+  .ticket__qr {
+    width: 196px; height: 196px; margin: 0 auto; border-radius: 16px; padding: 4px; background: #FFFFFF;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .4), 0 14px 28px -18px rgba(0, 0, 0, .8);
+  }
+  .ticket__qr img { width: 188px; height: 188px; display: block; border-radius: 10px; }
+  .ticket__info { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 2px 11px; }
+  .ticket__name { font-size: 21px; font-weight: 750; line-height: 1.25; letter-spacing: .01em; }
+  .ticket__meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .ticket__swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #FF3B30; margin-right: 5px; box-shadow: 0 0 0 2px rgba(255, 59, 48, .2); }
+  .ticket__dims { display: flex; align-items: center; gap: 6px; flex: none; }
+  .ticket__dims span { height: 26px; padding: 0 8px; border-radius: 8px; display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 10px; color: var(--ink-2); background: rgba(255, 255, 255, .06); border: 1px solid var(--line); }
+  .ticket__foot {
+    position: relative; margin: 0 -16px; padding: 11px 16px 13px; border-top: 1px dashed rgba(255, 255, 255, .18);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .ticket__foot::before, .ticket__foot::after { content: ""; position: absolute; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 1px rgba(255, 106, 31, .2); }
+  .ticket__foot::before { left: -12px; clip-path: inset(0 0 0 50%); }
+  .ticket__foot::after { right: -12px; clip-path: inset(0 50% 0 0); }
+  .ticket__slogan { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
+  .ticket__serial { font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; color: var(--accent); }
+
+  /* Code box */
+  .code-label { display: flex; align-items: center; justify-content: space-between; margin: 14px 2px 6px; }
+  .code-label strong { font-size: 12px; font-weight: 650; color: var(--ink-2); letter-spacing: .03em; }
+  .code-label span { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+  .code-box {
+    border-radius: 14px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line);
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.65; color: var(--ink-2); letter-spacing: .01em;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all;
+  }
+  .code-note { display: flex; align-items: flex-start; gap: 7px; margin: 10px 2px 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+  .code-note .icon { width: 15px; height: 15px; margin-top: 2px; color: var(--ok); }
+
+  /* Import panel */
+  .imp-card { border-radius: 18px; padding: 14px; background: var(--surface); border: 1px solid var(--line); }
+  .imp-card__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .imp-card__head label { font-size: 13px; font-weight: 700; }
+  .imp-paste { height: 44px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--accent); border-radius: 10px; }
+  .imp-paste .icon { width: 15px; height: 15px; }
+  .imp-area {
+    width: 100%; height: 132px; resize: none; border-radius: 13px; padding: 12px; background: #0B1220; border: 1px solid var(--line);
+    color: var(--ink); font-family: var(--font-mono); font-size: 11px; line-height: 1.65; outline: none; display: block;
+  }
+  .imp-area::placeholder { color: #72839A; }
+  .imp-area:focus { border-color: var(--brand-line); box-shadow: 0 0 0 3px rgba(255, 106, 31, .1); }
+  .imp-count { margin-top: 7px; text-align: right; font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+  .imp-steps { margin-top: 14px; }
+  .imp-step { display: flex; align-items: flex-start; gap: 10px; padding: 9px 2px; }
+  .imp-step__n { width: 24px; height: 24px; border-radius: 8px; flex: none; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); font-family: var(--font-mono); font-size: 10px; font-weight: 600; }
+  .imp-step p { font-size: 12px; line-height: 1.55; color: var(--ink-2); padding-top: 2px; }
+  .imp-step p b { color: var(--ink); font-weight: 650; }
+  .imp-sample { margin-top: 10px; border: 1px dashed var(--line-strong); border-radius: 14px; padding: 11px 12px; display: flex; align-items: center; gap: 10px; }
+  .imp-sample span { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .imp-sample b { display: block; color: var(--ink-2); font-weight: 650; font-size: 12px; }
+
+  .bar-panel { display: flex; gap: 10px; width: 100%; }
+  .bar-panel .btn--ghost { flex: 0 0 128px; }
+  .bar-panel .btn--primary { flex: 1; }
+  .bar-panel[hidden], .panel[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="home.html" aria-label="返回首页">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">准星码</h1>
+    <span class="topbar__spacer"></span>
+  </header>
+
+  <main class="scroll code-scroll">
+    <div class="seg2" role="tablist" aria-label="准星码操作">
+      <button type="button" role="tab" id="tabExport" data-active="true" aria-selected="true">导出分享</button>
+      <button type="button" role="tab" id="tabImport" data-active="false" aria-selected="false">导入准星码</button>
+    </div>
+
+    <!-- 导出 -->
+    <section class="panel" id="panelExport" aria-label="导出准星码">
+      <div class="ticket">
+        <div class="ticket__head">
+          <span class="ticket__brand">
+            <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="10" fill="none" stroke="#FF7A33" stroke-width="3"/><circle cx="18" cy="18" r="3.4" fill="#FF7A33"/><path d="M18 3v5M18 28v5M3 18h5M28 18h5" stroke="#FF7A33" stroke-width="3" stroke-linecap="round"/></svg>
+            SIGHTCRAFT PASS
+          </span>
+          <span class="badge badge--brand">预设 01</span>
+        </div>
+
+        <div class="ticket__qr">
+          <img src="qr.svg" width="188" height="188" alt="红点圈的准星码二维码，可用于导入导出">
+        </div>
+
+        <div class="ticket__info">
+          <div>
+            <div class="ticket__name">红点圈</div>
+            <div class="ticket__meta"><i class="ticket__swatch"></i>点 + 环 · 竞技通用</div>
+          </div>
+          <div class="ticket__dims">
+            <span>18dp</span><span>粗 3</span><span>描边 1</span>
+          </div>
+        </div>
+
+        <div class="ticket__foot">
+          <span class="ticket__slogan">准星工坊 · 你的准星，你做主。</span>
+          <span class="ticket__serial">NO. 9520</span>
+        </div>
+      </div>
+
+      <div class="code-label">
+        <strong>CrossCode</strong>
+        <span>SC1 · 164 字符</span>
+      </div>
+      <div class="code-box" id="codeText">SC1.eyJ2IjoxLCJuIjoi57qi54K55ZyIiLCJzIjoiZG90X3JpbmciLCJwIjp7ImMiOiIjRkYzQjMwIiwic2l6ZSI6MTgsInQiOjMsIm8iOjEsIm9jIjoiIzAwMDAwMCIsImciOjMwLCJhIjoxMDB9LCJwb3MiOnsiZHgiOjAuMCwiZHkiOjAuMCwiYW5jaG9yIjoiY2VudGVyIn19.9520</div>
+
+      <p class="code-note">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-shield-check-outline"></use></svg>
+        准星码只包含准星参数，不含账号与设备信息。好友扫码或粘贴 CrossCode 即可复刻。
+      </p>
+    </section>
+
+    <!-- 导入 -->
+    <section class="panel" id="panelImport" aria-label="导入准星码" hidden>
+      <div class="imp-card">
+        <div class="imp-card__head">
+          <label for="pasteArea">粘贴准星码</label>
+          <button type="button" class="imp-paste" id="pasteBtn">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-copy-outline"></use></svg>粘贴
+          </button>
+        </div>
+        <textarea class="imp-area" id="pasteArea" placeholder="SC1.eyJ2IjoxLCJuIjoi...&#10;&#10;在这里粘贴好友分享的 CrossCode" spellcheck="false" autocomplete="off"></textarea>
+        <div class="imp-count" id="impCount">0 / 1024</div>
+      </div>
+
+      <div class="imp-steps">
+        <div class="imp-step">
+          <span class="imp-step__n">01</span>
+          <p>在好友的<b>分享卡片</b>或「准星码」页复制以 <b>SC1.</b> 开头的整段文本。</p>
+        </div>
+        <div class="imp-step">
+          <span class="imp-step__n">02</span>
+          <p>粘贴后自动校验<b>版本与参数范围</b>，超出范围的字段会被标记。</p>
+        </div>
+        <div class="imp-step">
+          <span class="imp-step__n">03</span>
+          <p>解析结果会先进入<b>预览</b>，确认无误后再保存或启用。</p>
+        </div>
+      </div>
+
+      <div class="imp-sample">
+        <svg class="icon" aria-hidden="true" style="color:var(--accent)"><use href="icons.svg#ic-tabler-qrcode-outline"></use></svg>
+        <span><b>也可以直接扫码</b>对准好友的准星码，自动识别并填入</span>
+      </div>
+    </section>
+  </main>
+
+  <div class="bottom-bar">
+    <div class="bar-panel" id="barExport">
+      <button class="btn btn--ghost" type="button" id="copyBtn">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-copy-outline"></use></svg><span id="copyLabel">复制准星码</span>
+      </button>
+      <button class="btn btn--primary" type="button" id="shareBtn">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-share-outline"></use></svg><span id="shareLabel">分享卡片</span>
+      </button>
+    </div>
+    <div class="bar-panel" id="barImport" hidden>
+      <a class="btn btn--ghost" href="home.html">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-scan-outline"></use></svg>相册识别
+      </a>
+      <a class="btn btn--primary" href="editor.html">解析并预览</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var tabE = document.getElementById('tabExport'), tabI = document.getElementById('tabImport');
+  var panelE = document.getElementById('panelExport'), panelI = document.getElementById('panelImport');
+  var barE = document.getElementById('barExport'), barI = document.getElementById('barImport');
+  function show(which) {
+    var exp = which === 'export';
+    tabE.dataset.active = String(exp); tabI.dataset.active = String(!exp);
+    tabE.setAttribute('aria-selected', String(exp)); tabI.setAttribute('aria-selected', String(!exp));
+    panelE.hidden = !exp; panelI.hidden = exp; barE.hidden = !exp; barI.hidden = exp;
+  }
+  tabE.addEventListener('click', function () { show('export'); });
+  tabI.addEventListener('click', function () { show('import'); });
+
+  var code = document.getElementById('codeText').textContent.trim();
+  var copyBtn = document.getElementById('copyBtn'), copyLabel = document.getElementById('copyLabel');
+  copyBtn.addEventListener('click', function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(function () {});
+    copyLabel.textContent = '已复制';
+    setTimeout(function () { copyLabel.textContent = '复制准星码'; }, 1600);
+  });
+  var shareBtn = document.getElementById('shareBtn'), shareLabel = document.getElementById('shareLabel');
+  shareBtn.addEventListener('click', function () {
+    shareLabel.textContent = '卡片已生成';
+    setTimeout(function () { shareLabel.textContent = '分享卡片'; }, 1600);
+  });
+
+  var area = document.getElementById('pasteArea'), count = document.getElementById('impCount');
+  function updateCount() { count.textContent = area.value.length + ' / 1024'; }
+  area.addEventListener('input', updateCount);
+  document.getElementById('pasteBtn').addEventListener('click', function () {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(function (t) { area.value = t; updateCount(); }).catch(function () { area.focus(); });
+    } else { area.focus(); }
+  });
+})();
+</script>
+</body>
+</html>

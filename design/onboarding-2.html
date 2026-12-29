@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>引导 · 所见即所得</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="onboarding.css">
+</head>
+<body>
+<div class="screen ob">
+  <c-statusbar></c-statusbar>
+
+  <header class="ob-top">
+    <span class="ob-brand">
+      <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="#FF7A33" stroke-width="2.4"/><circle cx="11" cy="11" r="2.6" fill="#FF7A33"/></svg>
+      准星工坊
+    </span>
+    <a class="ob-skip" href="home.html">跳过</a>
+  </header>
+
+  <section class="ob-art" aria-label="实时调参体验">
+    <div class="ob-edit">
+      <div class="ob-edit__stage">
+        <span class="ob-edit__chip">LIVE · 预览</span>
+        <svg id="obRet" viewBox="0 0 122 122" role="img" aria-label="红点圈准星实时预览"></svg>
+      </div>
+      <div class="ob-edit__body">
+        <div class="ob-ctl">
+          <label for="obSize">大小</label>
+          <input id="obSize" type="range" min="12" max="48" step="1" value="24" aria-label="准星大小，单位 dp">
+          <output id="obSizeOut" for="obSize">24 dp</output>
+        </div>
+        <div class="ob-ctl">
+          <label for="obThick">粗细</label>
+          <input id="obThick" type="range" min="1" max="8" step="0.5" value="4" aria-label="准星粗细，单位 dp">
+          <output id="obThickOut" for="obThick">4 dp</output>
+        </div>
+        <div class="ob-colors">
+          <span>颜色</span>
+          <button type="button" class="ob-sw" data-color="#FF3B30" data-active="true" aria-label="红色" aria-pressed="true"><i style="--c:#FF3B30"></i></button>
+          <button type="button" class="ob-sw" data-color="#00E5FF" data-active="false" aria-label="冰青" aria-pressed="false"><i style="--c:#00E5FF"></i></button>
+          <button type="button" class="ob-sw" data-color="#32D74B" data-active="false" aria-label="荧光绿" aria-pressed="false"><i style="--c:#32D74B"></i></button>
+          <button type="button" class="ob-sw" data-color="#FFFFFF" data-active="false" aria-label="白色" aria-pressed="false"><i style="--c:#FFFFFF"></i></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ob-copy">
+    <h1>所见即所得，<br>调完就<em>上场</em>。</h1>
+    <p>拖动滑杆、换一种颜色，准星立刻回应你。暗场、明场、杂景三种靶面，在编辑器里随时切换。</p>
+  </section>
+
+  <footer class="ob-foot">
+    <div class="ob-foot__row">
+      <div class="ob-dots" aria-hidden="true"><i></i><i class="on"></i><i></i></div>
+      <span class="ob-step">02 / 03</span>
+    </div>
+    <div class="ob-actions">
+      <a class="ob-back" href="onboarding.html">上一步</a>
+      <a class="btn btn--primary ob-next" href="onboarding-3.html">下一步
+        <svg class="icon icon--sm" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+      </a>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var svg = document.getElementById('obRet');
+  var size = document.getElementById('obSize');
+  var thick = document.getElementById('obThick');
+  var sizeOut = document.getElementById('obSizeOut');
+  var thickOut = document.getElementById('obThickOut');
+  var sws = document.querySelectorAll('.ob-sw');
+  var color = '#FF3B30';
+
+  function paintRange(el) {
+    var min = parseFloat(el.min), max = parseFloat(el.max), val = parseFloat(el.value);
+    el.style.setProperty('--p', (((val - min) / (max - min)) * 100).toFixed(1) + '%');
+  }
+  function fmt(v) {
+    var n = parseFloat(v);
+    return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  }
+  function render() {
+    var s = parseFloat(size.value), t = parseFloat(thick.value);
+    var r = s * 0.78;
+    var sw = t * 1.4;
+    var dot = Math.min(Math.max(2.2, r * 0.26), Math.max(1.2, r - sw / 2 - 1.5));
+    svg.innerHTML =
+      '<defs><filter id="obShadow" x="-50%" y="-50%" width="200%" height="200%">' +
+      '<feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="' + color + '" flood-opacity=".5"/></filter></defs>' +
+      '<g filter="url(#obShadow)">' +
+      '<circle cx="61" cy="61" r="' + r.toFixed(2) + '" fill="none" stroke="#000000" stroke-width="' + (sw + 5).toFixed(2) + '"/>' +
+      '<circle cx="61" cy="61" r="' + r.toFixed(2) + '" fill="none" stroke="' + color + '" stroke-width="' + sw.toFixed(2) + '"/>' +
+      '<circle cx="61" cy="61" r="' + (dot + 3.2).toFixed(2) + '" fill="#000000"/>' +
+      '<circle cx="61" cy="61" r="' + dot.toFixed(2) + '" fill="' + color + '"/>' +
+      '</g>';
+    sizeOut.textContent = fmt(s) + ' dp';
+    thickOut.textContent = fmt(t) + ' dp';
+    paintRange(size);
+    paintRange(thick);
+  }
+  size.addEventListener('input', render);
+  thick.addEventListener('input', render);
+  sws.forEach(function (b) {
+    b.addEventListener('click', function () {
+      color = b.dataset.color;
+      sws.forEach(function (x) {
+        var on = x === b;
+        x.dataset.active = String(on);
+        x.setAttribute('aria-pressed', String(on));
+      });
+      render();
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

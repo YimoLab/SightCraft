@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>训练 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .tr-head { flex: none; padding: 0 20px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .tr-head h1 { font-size: 27px; font-weight: 750; letter-spacing: -.01em; line-height: 1.2; }
+  .tr-head p { margin-top: 5px; font-size: 13px; color: var(--muted); }
+
+  /* Weekly card */
+  .week { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin-bottom: 14px; }
+  .week__k { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .16em; color: var(--accent); }
+  .week__t { font-size: 15px; font-weight: 700; line-height: 1.35; margin-top: 2px; color: var(--ink); }
+  .week__s { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .week__chart { display: flex; align-items: flex-end; gap: 6px; flex: none; padding-top: 2px; }
+  .wcol { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 8px; }
+  .wbar { width: 7px; border-radius: 4px; background: var(--surface-3); height: 10px; }
+  .wbar[data-on="true"] { background: linear-gradient(180deg, #FF9354, #FF6A1F); box-shadow: 0 0 10px -2px rgba(255, 106, 31, .55); }
+  .wbar[data-today="true"] { background: linear-gradient(180deg, #FFB07E, #FF7A33); }
+  .wcol span { font-size: 10px; line-height: 1.2; color: var(--muted); }
+  .wcol[data-today="true"] span { color: var(--ink); font-weight: 700; }
+
+  .tr-section { display: flex; align-items: center; justify-content: space-between; margin: 0 0 9px; }
+  .tr-section h2 { font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+  .tr-section span { font-size: 11px; color: var(--muted); }
+
+  .tr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  .tc {
+    position: relative; display: flex; flex-direction: column; border-radius: 19px; overflow: hidden;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, 0) 40%), var(--surface);
+    border: 1px solid var(--line); box-shadow: var(--shadow-card); transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast);
+  }
+  .tc:active { transform: scale(.98); }
+  .tc[data-featured="true"] { border-color: rgba(255, 106, 31, .3); box-shadow: 0 0 0 1px rgba(255, 106, 31, .14), 0 18px 34px -24px rgba(255, 106, 31, .6); }
+  .tc__visual {
+    position: relative; height: 96px; overflow: hidden; border-bottom: 1px solid var(--line);
+    background: radial-gradient(86% 96% at 50% 46%, #101C2D 0%, #080D16 70%, #05080E 100%);
+  }
+  .tc__visual::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size: 20px 20px; -webkit-mask-image: radial-gradient(72% 84% at 50% 50%, #000, transparent); mask-image: radial-gradient(72% 84% at 50% 50%, #000, transparent);
+  }
+  .tc__visual svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .tc__badge { position: absolute; left: 9px; top: 9px; z-index: 2; }
+  .tc__live { position: absolute; right: 10px; top: 12px; z-index: 2; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); }
+  .tc__body { padding: 10px 12px 12px; }
+  .tc__name { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: .01em; }
+  .tc__name .icon { width: 15px; height: 15px; color: var(--muted); flex: none; }
+  .tc__desc { font-size: 11px; line-height: 1.5; color: var(--muted); margin-top: 2px; }
+  .tc__meta { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .tc__meta b { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--ink); margin-left: 2px; }
+  .tc__meta i { width: 3px; height: 3px; border-radius: 50%; background: var(--subtle); flex: none; }
+  .tc__meta em { font-style: normal; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="tr-head">
+    <div>
+      <h1>训练</h1>
+      <p>每天 10 分钟，练在有反馈的地方。</p>
+    </div>
+    <a class="icon-btn icon-btn--glass" href="report.html" aria-label="查看训练报告">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chart-line-outline"></use></svg>
+    </a>
+  </header>
+
+  <main class="scroll">
+
+    <!-- 本周概况 -->
+    <section class="card week" aria-label="本周训练概况">
+      <div>
+        <div class="week__k">THIS WEEK</div>
+        <div class="week__t">本周已训练 4 天</div>
+        <div class="week__s">累计 128 分钟 · 平均反应 268 ms</div>
+      </div>
+      <div class="week__chart" aria-hidden="true">
+        <div class="wcol"><div class="wbar" data-on="true" style="height:20px"></div><span>一</span></div>
+        <div class="wcol"><div class="wbar" style="height:8px"></div><span>二</span></div>
+        <div class="wcol"><div class="wbar" data-on="true" style="height:24px"></div><span>三</span></div>
+        <div class="wcol"><div class="wbar" style="height:8px"></div><span>四</span></div>
+        <div class="wcol" data-today="true"><div class="wbar" data-on="true" data-today="true" style="height:30px"></div><span>五</span></div>
+        <div class="wcol"><div class="wbar" data-on="true" style="height:18px"></div><span>六</span></div>
+        <div class="wcol"><div class="wbar" style="height:8px"></div><span>日</span></div>
+      </div>
+    </section>
+
+    <div class="tr-section">
+      <h2>选择训练</h2>
+      <span>4 种模式 · 全部免费</span>
+    </div>
+
+    <div class="tr-grid">
+
+      <!-- 反应点靶 -->
+      <a class="tc" href="train-play.html" data-featured="true" aria-label="反应点靶，最佳 1280 分，开始训练">
+        <div class="tc__visual">
+          <span class="tc__badge badge badge--brand">今日推荐</span>
+          <svg width="150" height="88" viewBox="0 0 150 88" aria-hidden="true">
+            <g stroke="rgba(255,255,255,.12)" stroke-width="1"><line x1="0" y1="44" x2="150" y2="44"/><line x1="75" y1="0" x2="75" y2="88"/></g>
+            <g>
+              <circle cx="38" cy="30" r="16" fill="none" stroke="#FF7A33" stroke-width="1.6" opacity=".4"/>
+              <circle cx="38" cy="30" r="10.5" fill="#FF7A33"/>
+              <circle cx="38" cy="30" r="3.4" fill="#FFD9C2"/>
+            </g>
+            <g>
+              <circle cx="106" cy="27" r="11" fill="none" stroke="#FF7A33" stroke-width="1.4" opacity=".35"/>
+              <circle cx="106" cy="27" r="7.2" fill="#FF7A33"/>
+              <circle cx="106" cy="27" r="2.2" fill="#FFD9C2"/>
+            </g>
+            <g>
+              <circle cx="86" cy="63" r="13" fill="none" stroke="#FF7A33" stroke-width="1.5" opacity=".35"/>
+              <circle cx="86" cy="63" r="8.5" fill="#FF7A33"/>
+              <circle cx="86" cy="63" r="2.8" fill="#FFD9C2"/>
+            </g>
+            <g transform="translate(35 59)">
+              <circle r="9" fill="none" stroke="#FF3B30" stroke-width="2.2"/>
+              <circle r="2" fill="#FF3B30"/>
+              <path d="M0 -15v5M0 10v5M-15 0h5M10 0h5" stroke="#FF3B30" stroke-width="2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tc__body">
+          <div class="tc__name">反应点靶
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+          </div>
+          <div class="tc__desc">看到即点，练最快出手</div>
+          <div class="tc__meta"><span>最佳<b>1,280</b></span><i></i><em>60 秒</em></div>
+        </div>
+      </a>
+
+      <!-- 跟枪追踪 -->
+      <a class="tc" href="train-play.html" aria-label="跟枪追踪，最佳 82% 在靶，开始训练">
+        <div class="tc__visual">
+          <span class="tc__live">TRACK</span>
+          <svg width="150" height="88" viewBox="0 0 150 88" aria-hidden="true">
+            <path d="M10 66 C 34 60, 40 24, 74 32 S 112 72, 140 22" fill="none" stroke="rgba(53,208,224,.28)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
+            <path d="M10 66 C 34 60, 40 24, 74 32 S 112 72, 126 32" fill="none" stroke="rgba(53,208,224,.55)" stroke-width="2.2" stroke-linecap="round"/>
+            <g transform="translate(104 56)">
+              <circle r="16" fill="rgba(53,208,224,.12)" stroke="rgba(53,208,224,.4)" stroke-width="1.2"/>
+              <circle r="8.5" fill="#35D0E0"/>
+              <circle r="3" fill="#062B31"/>
+            </g>
+            <g transform="translate(56 37)">
+              <circle r="7" fill="none" stroke="#FF3B30" stroke-width="2"/><circle r="1.6" fill="#FF3B30"/>
+              <path d="M0 -12v4M0 8v4M-12 0h4M8 0h4" stroke="#FF3B30" stroke-width="1.8" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tc__body">
+          <div class="tc__name">跟枪追踪
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+          </div>
+          <div class="tc__desc">稳住准星，持续跟住移动目标</div>
+          <div class="tc__meta"><span>最佳<b>82%</b></span><i></i><em>中速</em></div>
+        </div>
+      </a>
+
+      <!-- 微调点选 -->
+      <a class="tc" href="train-play.html" aria-label="微调点选，最佳 94% 精准，开始训练">
+        <div class="tc__visual">
+          <span class="tc__live">PRECISION</span>
+          <svg width="150" height="88" viewBox="0 0 150 88" aria-hidden="true">
+            <g fill="rgba(255,255,255,.22)">
+              <circle cx="24" cy="22" r="1.6"/><circle cx="44" cy="18" r="1.6"/><circle cx="64" cy="24" r="1.6"/><circle cx="102" cy="20" r="1.6"/><circle cx="122" cy="26" r="1.6"/>
+              <circle cx="20" cy="44" r="1.6"/><circle cx="40" cy="50" r="1.6"/><circle cx="118" cy="46" r="1.6"/><circle cx="134" cy="62" r="1.6"/>
+              <circle cx="28" cy="70" r="1.6"/><circle cx="52" cy="72" r="1.6"/><circle cx="110" cy="72" r="1.6"/>
+            </g>
+            <g transform="translate(78 45)">
+              <circle r="15" fill="rgba(255,106,31,.1)" stroke="rgba(255,106,31,.35)" stroke-width="1.2"/>
+              <circle r="7" fill="#FF6A1F"/>
+              <circle r="2.2" fill="#FFE0CD"/>
+            </g>
+            <g transform="translate(56 41)" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round">
+              <path d="M-7 -7h-5v5M7 -7h5v5M-7 7h-5v-5M7 7h5v-5"/>
+            </g>
+            <g transform="translate(126 22)"><path d="M0 -7v4M0 3v4M-7 0h4M3 0h4" stroke="#FF3B30" stroke-width="1.8" stroke-linecap="round"/></g>
+          </svg>
+        </div>
+        <div class="tc__body">
+          <div class="tc__name">微调点选
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+          </div>
+          <div class="tc__desc">小目标连点，练最后几毫米</div>
+          <div class="tc__meta"><span>最佳<b>94%</b></span><i></i><em>60 秒</em></div>
+        </div>
+      </a>
+
+      <!-- 节奏点按 -->
+      <a class="tc" href="train-play.html" aria-label="节奏点按，最佳 76% 完美率，开始训练">
+        <div class="tc__visual">
+          <span class="tc__live">RHYTHM</span>
+          <svg width="150" height="88" viewBox="0 0 150 88" aria-hidden="true">
+            <g transform="translate(75 44)" fill="none">
+              <circle r="30" stroke="rgba(255,255,255,.1)" stroke-width="1"/>
+              <circle r="21" stroke="rgba(255,106,31,.4)" stroke-width="1.8"/>
+              <circle r="11" stroke="#FF6A1F" stroke-width="2.6"/>
+              <circle r="4.2" fill="#FF6A1F"/>
+              <path d="M0 -34v4M0 30v4M-34 0h4M30 0h4" stroke="rgba(255,255,255,.35)" stroke-width="1.4" stroke-linecap="round"/>
+            </g>
+            <g stroke="rgba(255,255,255,.16)" stroke-width="1.4" stroke-linecap="round">
+              <path d="M16 26v-5M16 57v5M9 31l3 2M20 49l3 2M5 44h4M23 44h4"/>
+              <path d="M134 26v-5M134 57v5M141 31l-3 2M130 49l-3 2M146 44h-4M123 44h-4"/>
+            </g>
+            <g transform="translate(117 25)"><circle r="2.4" fill="#FFD60A"/></g>
+          </svg>
+        </div>
+        <div class="tc__body">
+          <div class="tc__name">节奏点按
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+          </div>
+          <div class="tc__desc">卡准节拍，在收缩前命中</div>
+          <div class="tc__meta"><span>完美率<b>76%</b></span><i></i><em>中速</em></div>
+        </div>
+      </a>
+
+    </div>
+  </main>
+
+  <c-tabbar active="training"></c-tabbar>
+</div>
+</body>
+</html>

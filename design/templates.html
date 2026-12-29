@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>官方模板 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .tpl-scroll { padding-top: 0; }
+  .tpl-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 10px; }
+  .tpl-note span { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
+  .tpl-note b { font-family: var(--font-mono); font-size: 10px; font-weight: 600; color: var(--accent); letter-spacing: .05em; }
+
+  .cats { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px 13px; padding: 0 20px 2px; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cat { flex: none; height: 44px; padding: 0 15px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast); }
+  .cat b { font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--muted); }
+  .cat[data-active="true"] { background: var(--brand-soft); border-color: var(--brand-line); color: var(--accent); }
+  .cat[data-active="true"] b { color: var(--accent); }
+  .cat[data-kind="plat"][data-active="true"] { background: rgba(53, 208, 224, .12); border-color: rgba(53, 208, 224, .34); color: #7FE6F0; }
+  .cat[data-kind="plat"][data-plat="pc"][data-active="true"] { background: rgba(245, 165, 36, .12); border-color: rgba(245, 165, 36, .3); color: #F5B54A; }
+  .cat[data-kind="plat"][data-active="true"] b { color: inherit; }
+
+  .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  .tcard { position: relative; display: block; border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); transition: transform var(--dur-fast) var(--ease), opacity .18s; }
+  .tcard:active { transform: scale(.98); }
+  .tcard[hidden] { display: none; }
+  .tcard__canvas { position: relative; height: 92px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(84% 94% at 50% 48%, #101C2D 0%, #080D16 68%, #05080E 100%); border-bottom: 1px solid var(--line); }
+  .tcard__canvas::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px); background-size: 21px 21px; -webkit-mask-image: radial-gradient(70% 80% at 50% 50%, #000, transparent); mask-image: radial-gradient(70% 80% at 50% 50%, #000, transparent); }
+  .tcard__canvas svg { position: relative; z-index: 1; }
+  .tcard__flag { position: absolute; left: 8px; top: 8px; z-index: 2; }
+  .tcard__pro { position: absolute; right: 8px; top: 8px; z-index: 2; background: rgba(245, 165, 36, .14); color: #F5A524; border-color: rgba(245, 165, 36, .28); }
+  .tcard__body { padding: 9px 11px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .tcard__name { font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: .01em; }
+  .tcard__meta { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .tcard__meta i { width: 3px; height: 3px; border-radius: 50%; background: var(--subtle); }
+  .tcard__meta .sep { color: var(--subtle); }
+  .tcard__go { width: 28px; height: 28px; border-radius: 9px; background: var(--surface-2); color: var(--muted); display: grid; place-items: center; flex: none; }
+  .tcard__go .icon { width: 15px; height: 15px; }
+  .tpl-foot { margin: 14px 4px 0; text-align: center; font-size: 11px; line-height: 1.6; color: var(--muted); }
+  .tpl-empty { display: none; padding: 28px 0; text-align: center; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="presets.html" aria-label="返回准星库">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">官方模板</h1>
+    <span class="topbar__spacer"></span>
+  </header>
+
+  <main class="scroll tpl-scroll">
+    <div class="tpl-note">
+      <span>12 套官方调校 · 手游 6 / 端游 4 / 双端 2</span>
+      <b id="tplCount">ALL 12</b>
+    </div>
+
+    <div class="cats" role="tablist" aria-label="按平台或玩法筛选模板">
+      <button type="button" class="cat" data-filter="all" data-active="true" aria-selected="true">全部 <b>12</b></button>
+      <button type="button" class="cat" data-kind="plat" data-plat="mobile" data-filter="plat:mobile" data-active="false" aria-selected="false">手游 <b>8</b></button>
+      <button type="button" class="cat" data-kind="plat" data-plat="pc" data-filter="plat:pc" data-active="false" aria-selected="false">端游 <b>6</b></button>
+      <button type="button" class="cat" data-kind="cat" data-cat="竞技" data-filter="cat:竞技" data-active="false" aria-selected="false">竞技 <b>4</b></button>
+      <button type="button" class="cat" data-kind="cat" data-cat="狙击" data-filter="cat:狙击" data-active="false" aria-selected="false">狙击 <b>1</b></button>
+      <button type="button" class="cat" data-kind="cat" data-cat="大逃杀" data-filter="cat:大逃杀" data-active="false" aria-selected="false">大逃杀 <b>3</b></button>
+      <button type="button" class="cat" data-kind="cat" data-cat="主播" data-filter="cat:主播" data-active="false" aria-selected="false">主播 <b>2</b></button>
+      <button type="button" class="cat" data-kind="cat" data-cat="高对比" data-filter="cat:高对比" data-active="false" aria-selected="false">高对比 <b>2</b></button>
+    </div>
+
+    <div class="tgrid" id="tgrid">
+
+      <!-- 1 红点圈 -->
+      <a class="tcard" href="editor.html" data-cat="竞技" data-plat="mobile" aria-label="红点圈，竞技，18 dp，免费">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">免费</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g class="reticle-glow">
+              <circle cx="35" cy="30" r="14.5" fill="none" stroke="#000" stroke-width="5.6"/>
+              <circle cx="35" cy="30" r="14.5" fill="none" stroke="#FF3B30" stroke-width="3.2"/>
+              <circle cx="35" cy="30" r="5" fill="#000"/><circle cx="35" cy="30" r="3.4" fill="#FF3B30"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">红点圈</div><div class="tcard__meta">竞技 <span class="sep">·</span> <span class="plattxt plattxt--mobile">手游</span> <span class="sep">·</span> 18 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 2 竞技十字 -->
+      <a class="tcard" href="editor.html" data-cat="竞技" data-plat="pc" aria-label="竞技十字，竞技，28 dp，免费">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">免费</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g class="reticle-glow--cyan">
+              <g stroke="#000" stroke-width="5.4" stroke-linecap="round"><path d="M35 7v16M35 37v16M12 30h16M42 30h16"/></g>
+              <g stroke="#00E5FF" stroke-width="2.6" stroke-linecap="round"><path d="M35 7v16M35 37v16M12 30h16M42 30h16"/></g>
+              <circle cx="35" cy="30" r="1.6" fill="#00E5FF"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">竞技十字</div><div class="tcard__meta">竞技 <span class="sep">·</span> <span class="plattxt plattxt--pc">端游</span> <span class="sep">·</span> 28 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 3 高对比圆环 -->
+      <a class="tcard" href="editor.html" data-cat="高对比" data-plat="mobile" aria-label="高对比圆环，高对比，26 dp，免费">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">免费</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g class="reticle-glow--white">
+              <circle cx="35" cy="30" r="15" fill="none" stroke="#000" stroke-width="7"/>
+              <circle cx="35" cy="30" r="15" fill="none" stroke="#FFFFFF" stroke-width="3.8"/>
+              <circle cx="35" cy="30" r="1.5" fill="#FFFFFF"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">高对比圆环</div><div class="tcard__meta">高对比 <span class="sep">·</span> <span class="plattxt plattxt--mobile">手游</span> <span class="sep">·</span> 26 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 4 狙击细线 -->
+      <a class="tcard" href="editor.html" data-cat="狙击" data-plat="both" aria-label="狙击细线，狙击，20 dp，免费">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">免费</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g stroke="#000" stroke-width="3.4" stroke-linecap="round"><path d="M35 4v25M35 31v25M9 30h25M36 30h25"/></g>
+            <g stroke="#32D74B" stroke-width="1.2" stroke-linecap="round"><path d="M35 4v25M35 31v25M9 30h25M36 30h25"/></g>
+            <circle cx="35" cy="30" r="1.2" fill="#32D74B"/>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">狙击细线</div><div class="tcard__meta">狙击 <span class="sep">·</span> <span class="plattxt plattxt--both">双端</span> <span class="sep">·</span> 20 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 5 四角聚光 -->
+      <a class="tcard" href="editor.html" data-cat="大逃杀" data-plat="pc" aria-label="四角聚光，大逃杀，32 dp，免费">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">免费</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g fill="none" stroke="#FFD60A" stroke-width="2.8" stroke-linecap="round">
+              <path d="M18 27h12M18 27v-8M52 27H40M52 27v-8M18 33h12M18 33v8M52 33H40M52 33v8"/>
+            </g>
+            <circle cx="35" cy="30" r="1.5" fill="#FFD60A"/>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">四角聚光</div><div class="tcard__meta">大逃杀 <span class="sep">·</span> <span class="plattxt plattxt--pc">端游</span> <span class="sep">·</span> 32 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 6 主播大号 -->
+      <a class="tcard" href="editor.html" data-cat="主播" data-plat="both" aria-label="主播大号，主播，46 dp，免费">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">免费</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g class="reticle-glow">
+              <circle cx="35" cy="30" r="18" fill="none" stroke="#000" stroke-width="6.4"/>
+              <circle cx="35" cy="30" r="18" fill="none" stroke="#FF8A00" stroke-width="3.6"/>
+              <circle cx="35" cy="30" r="6" fill="#000"/><circle cx="35" cy="30" r="4" fill="#FF8A00"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">主播大号</div><div class="tcard__meta">主播 <span class="sep">·</span> <span class="plattxt plattxt--both">双端</span> <span class="sep">·</span> 46 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 7 极光双环 -->
+      <a class="tcard" href="editor.html" data-cat="竞技" data-plat="mobile" aria-label="极光双环，竞技，34 dp，PRO 模板">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">可试用</span>
+          <span class="tcard__pro badge">PRO</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g class="reticle-glow--cyan">
+              <circle cx="35" cy="30" r="11" fill="none" stroke="#000" stroke-width="5"/>
+              <circle cx="35" cy="30" r="11" fill="none" stroke="#00E5FF" stroke-width="2.4"/>
+              <g stroke="#000" stroke-width="4.4" stroke-linecap="round"><path d="M35 3v8M35 49v8M8 30h8M54 30h8"/></g>
+              <g stroke="#00E5FF" stroke-width="2" stroke-linecap="round"><path d="M35 3v8M35 49v8M8 30h8M54 30h8"/></g>
+              <circle cx="35" cy="30" r="1.7" fill="#00E5FF"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">极光双环</div><div class="tcard__meta">竞技 <span class="sep">·</span> <span class="plattxt plattxt--mobile">手游</span> <span class="sep">·</span> 34 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 8 夜航四角 -->
+      <a class="tcard" href="editor.html" data-cat="大逃杀" data-plat="mobile" aria-label="夜航四角，大逃杀，28 dp，PRO 模板">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">可试用</span>
+          <span class="tcard__pro badge">PRO</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g class="reticle-glow--white" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round">
+              <path d="M17 26h11M17 26v8M53 26H42M53 26v8M17 34h11M17 34v-8M53 34H42M53 34v-8"/>
+              <circle cx="35" cy="30" r="1.5" fill="#FFFFFF" stroke="none"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">夜航四角</div><div class="tcard__meta">大逃杀 <span class="sep">·</span> <span class="plattxt plattxt--mobile">手游</span> <span class="sep">·</span> 28 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 9 薄荷 T 形 -->
+      <a class="tcard" href="editor.html" data-cat="竞技" data-plat="mobile" aria-label="薄荷 T 形，竞技，24 dp，免费">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">免费</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g stroke="#000" stroke-width="5.2" stroke-linecap="round"><path d="M35 8v18M13 30h18M39 30h18"/></g>
+            <g stroke="#32D74B" stroke-width="2.6" stroke-linecap="round"><path d="M35 8v18M13 30h18M39 30h18"/></g>
+            <circle cx="35" cy="30" r="1.6" fill="#32D74B"/>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">薄荷 T 形</div><div class="tcard__meta">竞技 <span class="sep">·</span> <span class="plattxt plattxt--mobile">手游</span> <span class="sep">·</span> 24 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 10 熔岩点环 -->
+      <a class="tcard" href="editor.html" data-cat="主播" data-plat="pc" aria-label="熔岩点环，主播，40 dp，PRO 模板">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">可试用</span>
+          <span class="tcard__pro badge">PRO</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g class="reticle-glow">
+              <circle cx="35" cy="30" r="17" fill="none" stroke="#000" stroke-width="6.6"/>
+              <circle cx="35" cy="30" r="17" fill="none" stroke="#FF8A00" stroke-width="3.8"/>
+              <circle cx="35" cy="30" r="7" fill="#000"/><circle cx="35" cy="30" r="5" fill="#FF3B30"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">熔岩点环</div><div class="tcard__meta">主播 <span class="sep">·</span> <span class="plattxt plattxt--pc">端游</span> <span class="sep">·</span> 40 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 11 沙暴十字 -->
+      <a class="tcard" href="editor.html" data-cat="大逃杀" data-plat="pc" aria-label="沙暴十字，大逃杀，30 dp，PRO 模板">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">可试用</span>
+          <span class="tcard__pro badge">PRO</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g stroke="#000" stroke-width="5.2" stroke-linecap="round"><path d="M35 9v15M35 36v15M15 30h15M40 30h15"/></g>
+            <g stroke="#FFD60A" stroke-width="2.6" stroke-linecap="round"><path d="M35 9v15M35 36v15M15 30h15M40 30h15"/></g>
+            <circle cx="35" cy="30" r="1.6" fill="#FFD60A"/>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">沙暴十字</div><div class="tcard__meta">大逃杀 <span class="sep">·</span> <span class="plattxt plattxt--pc">端游</span> <span class="sep">·</span> 30 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+      <!-- 12 紫电圆环 -->
+      <a class="tcard" href="editor.html" data-cat="高对比" data-plat="mobile" aria-label="紫电圆环，高对比，22 dp，PRO 模板">
+        <div class="tcard__canvas">
+          <span class="tcard__flag badge">可试用</span>
+          <span class="tcard__pro badge">PRO</span>
+          <svg width="70" height="60" viewBox="0 0 70 60" aria-hidden="true">
+            <g style="filter:drop-shadow(0 0 8px rgba(191,90,242,.6))">
+              <circle cx="35" cy="30" r="14" fill="none" stroke="#000" stroke-width="6.4"/>
+              <circle cx="35" cy="30" r="14" fill="none" stroke="#C77DFF" stroke-width="3.2"/>
+              <path d="M35 10v4M35 46v4M15 30h4M51 30h4" stroke="#C77DFF" stroke-width="2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <div class="tcard__body">
+          <div><div class="tcard__name">紫电圆环</div><div class="tcard__meta">高对比 <span class="sep">·</span> <span class="plattxt plattxt--mobile">手游</span> <span class="sep">·</span> 22 dp</div></div>
+          <span class="tcard__go"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-plus-outline"></use></svg></span>
+        </div>
+      </a>
+
+    </div>
+
+    <p class="tpl-empty" id="tplEmpty">这个筛选下暂时没有模板。</p>
+    <p class="tpl-foot">模板参数可再编辑，保存后会出现在「我的预设」<br>端游模板为调参参考，需在游戏设置内手动填写<br>PRO 模板可免费试用 7 天，到期后保留预览</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  var cats = document.querySelectorAll('.cat');
+  var cards = document.querySelectorAll('.tcard');
+  var count = document.getElementById('tplCount');
+  var empty = document.getElementById('tplEmpty');
+  cats.forEach(function (c) {
+    c.addEventListener('click', function () {
+      cats.forEach(function (x) {
+        var on = x === c;
+        x.dataset.active = String(on);
+        x.setAttribute('aria-selected', String(on));
+      });
+      var filter = c.dataset.filter, shown = 0;
+      cards.forEach(function (card) {
+        var ok = true;
+        if (filter.indexOf('plat:') === 0) {
+          var p = filter.slice(5);
+          ok = card.dataset.plat === p || card.dataset.plat === 'both';
+        } else if (filter.indexOf('cat:') === 0) {
+          ok = card.dataset.cat === filter.slice(4);
+        }
+        card.hidden = !ok;
+        if (ok) shown++;
+      });
+      count.textContent = filter === 'all' ? 'ALL ' + shown : c.childNodes[0].textContent.trim() + ' ' + shown;
+      empty.style.display = shown ? 'none' : 'block';
+    });
+  });
+})();
+</script>
+</body>
+</html>

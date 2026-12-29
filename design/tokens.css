@@ -1,0 +1,91 @@
+/* SightCraft · 准星工坊 — design tokens
+   深色精密仪器风格：墨蓝表面 / 信号橙 / 光学刻度 */
+:root {
+  /* Brand */
+  --brand: #FF6A1F;
+  --brand-strong: #F24E0F;
+  --brand-ink: #1A0C04;
+  --brand-soft: rgba(255, 106, 31, .13);
+  --brand-line: rgba(255, 106, 31, .38);
+  --accent: #FF7A33;
+  --accent-ink: #190B03;
+
+  /* Surfaces — dark is the default */
+  --bg: #0A101A;
+  --bg-deep: #060A11;
+  --surface: #121A28;
+  --surface-2: #1A2435;
+  --surface-3: #222E42;
+  --line: rgba(255, 255, 255, .08);
+  --line-strong: rgba(255, 255, 255, .14);
+
+  /* Ink */
+  --ink: #F1F5F9;
+  --ink-2: #C6D0DD;
+  --muted: #93A3B8;
+  --subtle: #7C8DA4;
+  --ink-on-brand: #190B03;
+
+  /* Signals */
+  --ok: #3DDC84;
+  --ok-soft: rgba(61, 220, 132, .12);
+  --warn: #F5A524;
+  --warn-soft: rgba(245, 165, 36, .13);
+  --danger: #FF5D5D;
+  --danger-soft: rgba(255, 93, 93, .12);
+  --info: #4DA8FF;
+  --info-soft: rgba(77, 168, 255, .12);
+  --optic: #35D0E0;
+
+  /* Reticle swatches */
+  --r-red: #FF3B30;
+  --r-amber: #FF8A00;
+  --r-yellow: #FFD60A;
+  --r-green: #32D74B;
+  --r-cyan: #00E5FF;
+  --r-blue: #0A84FF;
+  --r-violet: #BF5AF2;
+  --r-white: #FFFFFF;
+
+  /* Type */
+  --font-sans: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "SF Mono", "Roboto Mono", Consolas, monospace;
+
+  /* Radius */
+  --radius-frame: 24px;
+  --radius-card: 18px;
+  --radius-btn: 14px;
+  --radius-chip: 10px;
+  --radius-pill: 999px;
+
+  /* Rhythm */
+  --pad: 20px;
+  --gap: 12px;
+
+  /* Depth */
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 18px 40px -24px rgba(0, 0, 0, .8);
+  --shadow-float: 0 12px 32px -8px rgba(0, 0, 0, .6);
+  --glow-brand: 0 10px 30px -12px rgba(255, 106, 31, .55);
+
+  /* Motion */
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* 语义映射（浅色主题预留；默认走 :root 深色） */
+html[data-theme="light"] {
+  --bg: #F6F7F9;
+  --bg-deep: #EEF1F5;
+  --surface: #FFFFFF;
+  --surface-2: #F1F4F8;
+  --surface-3: #E6EBF2;
+  --line: rgba(15, 23, 42, .08);
+  --line-strong: rgba(15, 23, 42, .14);
+  --ink: #0F172A;
+  --ink-2: #334155;
+  --muted: #5B6B82;
+  --subtle: #64748B;
+  --accent: #D9430E;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 16px 36px -24px rgba(15, 23, 42, .35);
+}

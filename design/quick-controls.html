@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>快捷控制 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .qc-scroll { padding-top: 0; }
+
+  /* Live preview */
+  .qc-preview { position: relative; height: 146px; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: #070B13; box-shadow: var(--shadow-card); margin-bottom: 9px; }
+  .qc-preview__world { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .qc-preview__grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 24px 24px; opacity: .5; pointer-events: none; }
+  .qc-preview__tag { position: absolute; left: 12px; top: 11px; z-index: 2; font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; color: var(--ink-2); padding: 3px 7px; border-radius: 7px; background: rgba(8, 14, 24, .72); border: 1px solid var(--line); }
+  .world-ret { position: absolute; left: 50%; top: 55%; width: 62px; height: 62px; transform: translate(-50%, -50%); z-index: 2; transition: opacity .18s; filter: drop-shadow(0 0 8px rgba(255, 90, 50, .45)); pointer-events: none; }
+  .world-ret[hidden] { display: block; visibility: hidden; }
+
+  .floatwin { position: absolute; z-index: 3; width: 60px; height: 60px; border-radius: 19px; background: rgba(13, 20, 33, .9); border: 1px solid rgba(255, 255, 255, .2); box-shadow: 0 12px 24px -8px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 255, 255, .12); backdrop-filter: blur(8px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: grab; touch-action: none; user-select: none; transition: width .18s var(--ease), height .18s var(--ease), border-radius .18s, opacity .18s; }
+  .floatwin:active { cursor: grabbing; }
+  .floatwin[hidden] { display: none; }
+  .floatwin[data-size="s"] { width: 48px; height: 48px; border-radius: 15px; }
+  .floatwin[data-size="m"] { width: 60px; height: 60px; border-radius: 19px; }
+  .floatwin[data-size="l"] { width: 72px; height: 72px; border-radius: 22px; }
+  .floatwin[data-locked="true"] { cursor: default; border-color: rgba(255, 122, 51, .5); }
+  .floatwin__grip { display: flex; gap: 3px; }
+  .floatwin__grip i { width: 3px; height: 3px; border-radius: 50%; background: rgba(255, 255, 255, .36); }
+  .floatwin svg { width: 30px; height: 30px; transition: width .18s, height .18s; }
+  .floatwin[data-size="s"] svg { width: 23px; height: 23px; }
+  .floatwin[data-size="l"] svg { width: 38px; height: 38px; }
+  .floatwin[data-size="s"] .floatwin__grip { display: none; }
+  .floatwin__lock { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--brand-ink); display: none; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .floatwin__lock .icon { width: 11px; height: 11px; }
+  .floatwin[data-locked="true"] .floatwin__lock { display: grid; }
+  .floatwin[data-size="s"] .floatwin__lock { right: -6px; bottom: -6px; }
+
+  /* Status line */
+  .qc-bar { display: flex; align-items: center; gap: 7px; padding: 0 4px 10px; }
+  .qc-bar .dot { width: 7px; height: 7px; box-shadow: 0 0 8px rgba(61, 220, 132, .7); }
+  .qc-bar .dot--off { box-shadow: none; }
+  .qc-bar b { font-size: 13px; font-weight: 600; color: var(--ink-2); letter-spacing: .02em; }
+  .qc-bar span { margin-left: auto; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); }
+
+  /* Switch list */
+  .qc-list { padding: 2px 14px; margin-bottom: 12px; }
+  .qc-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; min-height: 51px; }
+  .qc-row + .qc-row { border-top: 1px solid var(--line); }
+  .qc-row__ico { width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); }
+  .qc-row__ico .icon { width: 17px; height: 17px; }
+  .qc-row__name { font-size: 15px; font-weight: 650; line-height: 1.4; }
+  .qc-row__sub { font-size: 11px; color: var(--muted); margin-top: 1px; line-height: 1.45; }
+  .qc-row .switch { margin-right: -4px; flex: none; }
+
+  /* Opacity & size */
+  .qc-panel { padding: 10px 15px 11px; margin-bottom: 10px; }
+  .qc-op-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+  .qc-op-head label { font-size: 13px; font-weight: 650; color: var(--ink-2); letter-spacing: .02em; }
+  .qc-op-head output { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--accent); }
+  .qc-op-head output small { font-size: 10px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  #opRange { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; cursor: pointer; touch-action: none; display: block; }
+  #opRange::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--accent) var(--p, 71%), var(--surface-3) var(--p, 71%)); }
+  #opRange::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; background: #F8FAFC; border: 5px solid var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+  #opRange::-moz-range-track { height: 4px; border-radius: 999px; background: var(--surface-3); }
+  #opRange::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--accent); }
+  #opRange::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #F8FAFC; border: 5px solid var(--accent); }
+  .qc-size { display: flex; align-items: center; gap: 10px; padding-top: 11px; border-top: 1px solid var(--line); }
+  .qc-size > span { font-size: 13px; font-weight: 650; color: var(--ink-2); letter-spacing: .02em; }
+  .seg3 { margin-left: auto; display: flex; gap: 2px; padding: 2px; border-radius: 13px; background: #0B1220; border: 1px solid var(--line); }
+  .seg3 button { height: 44px; min-width: 44px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .seg3 button[data-active="true"] { background: var(--surface-3); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+  .qc-note { display: flex; align-items: flex-start; gap: 6px; margin: 0 4px; font-size: 11px; line-height: 1.65; color: var(--muted); letter-spacing: .01em; }
+  .qc-note .icon { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="profile.html" aria-label="返回我的">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">快捷控制</h1>
+    <a class="text-btn" href="home.html">完成</a>
+  </header>
+
+  <main class="scroll qc-scroll">
+
+    <!-- 实时预览 -->
+    <section class="qc-preview" id="qcPreview" aria-label="悬浮窗实时预览">
+      <svg class="qc-preview__world" viewBox="0 0 350 174" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="qcSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#17213A"/><stop offset=".55" stop-color="#46304E"/><stop offset=".86" stop-color="#A85546"/><stop offset="1" stop-color="#D98B58"/>
+          </linearGradient>
+          <radialGradient id="qcVig" cx="50%" cy="50%" r="74%">
+            <stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#04070E" stop-opacity=".72"/>
+          </radialGradient>
+        </defs>
+        <rect width="350" height="174" fill="url(#qcSky)"/>
+        <circle cx="262" cy="92" r="30" fill="#FFD8A0" opacity=".9"/>
+        <path d="M0 100 L46 82 L92 98 L150 74 L208 100 L262 86 L312 102 L350 88 V174 H0 Z" fill="#3B2743" opacity=".94"/>
+        <path d="M0 120 L60 106 L118 122 L186 106 L250 126 L310 112 L350 124 V174 H0 Z" fill="#1D172B"/>
+        <path d="M0 174 V150 L64 136 L130 154 L196 138 L262 156 L318 142 L350 154 V174 Z" fill="#0E0C17"/>
+        <rect width="350" height="174" fill="url(#qcVig)"/>
+      </svg>
+      <div class="qc-preview__grid" aria-hidden="true"></div>
+      <span class="qc-preview__tag">LIVE · 实时预览</span>
+
+      <!-- 游戏画面上准星 -->
+      <svg class="world-ret" id="worldRet" viewBox="0 0 62 62" aria-hidden="true">
+        <circle cx="31" cy="31" r="17" fill="none" stroke="#000000" stroke-width="7.6"/>
+        <circle cx="31" cy="31" r="17" fill="none" stroke="#FF3B30" stroke-width="4.2"/>
+        <circle cx="31" cy="31" r="5.6" fill="#000000"/>
+        <circle cx="31" cy="31" r="3.8" fill="#FF3B30"/>
+      </svg>
+
+      <!-- 可拖动悬浮窗 -->
+      <div class="floatwin" id="floatWin" data-size="m" data-locked="true" role="button" tabindex="0" aria-label="准星悬浮窗，开启固定后可拖动">
+        <span class="floatwin__grip" aria-hidden="true"><i></i><i></i><i></i></span>
+        <svg id="floatRet" viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r="10" fill="none" stroke="#000" stroke-width="6"/>
+          <circle cx="18" cy="18" r="10" fill="none" stroke="#FF3B30" stroke-width="3"/>
+          <circle cx="18" cy="18" r="3.4" fill="#000"/>
+          <circle cx="18" cy="18" r="2.2" fill="#FF3B30"/>
+        </svg>
+        <span class="floatwin__lock" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-lock-outline"></use></svg></span>
+      </div>
+    </section>
+
+    <div class="qc-bar">
+      <i class="dot" id="qcDot"></i>
+      <b id="qcStatus">悬浮层正在运行 · 固定位置</b>
+      <span id="qcCode">OVERLAY · ON</span>
+    </div>
+
+    <!-- 功能开关 -->
+    <section class="card qc-list" aria-label="悬浮层开关">
+      <div class="qc-row">
+        <span class="qc-row__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-device-mobile-outline"></use></svg></span>
+        <div class="grow">
+          <div class="qc-row__name">悬浮小窗</div>
+          <div class="qc-row__sub">在屏幕最上层显示可拖动的控制圆点</div>
+        </div>
+        <button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="悬浮小窗" data-on="true" id="swWin">
+          <span class="switch__track"><i></i></span>
+        </button>
+      </div>
+      <div class="qc-row">
+        <span class="qc-row__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-share-outline"></use></svg></span>
+        <div class="grow">
+          <div class="qc-row__name">显示准星</div>
+          <div class="qc-row__sub">绘制当前预设「红点圈」</div>
+        </div>
+        <button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="显示准星" data-on="true" id="swRet">
+          <span class="switch__track"><i></i></span>
+        </button>
+      </div>
+      <div class="qc-row">
+        <span class="qc-row__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-lock-outline"></use></svg></span>
+        <div class="grow">
+          <div class="qc-row__name">固定小窗位置</div>
+          <div class="qc-row__sub">锁定后不可拖动，防手误移动</div>
+        </div>
+        <button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="固定小窗位置" data-on="true" id="swLock">
+          <span class="switch__track"><i></i></span>
+        </button>
+      </div>
+      <div class="qc-row">
+        <span class="qc-row__ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-shield-check-outline"></use></svg></span>
+        <div class="grow">
+          <div class="qc-row__name">置顶显示</div>
+          <div class="qc-row__sub">始终位于游戏、视频与系统弹窗之上</div>
+        </div>
+        <button type="button" class="switch switch--sm" role="switch" aria-checked="true" aria-label="置顶显示" data-on="true" id="swTop">
+          <span class="switch__track"><i></i></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 透明度 + 尺寸 -->
+    <section class="card qc-panel" aria-label="外观调节">
+      <div class="qc-op-head">
+        <label for="opRange">准星透明度</label>
+        <output id="opOut" for="opRange">80<small>%</small></output>
+      </div>
+      <input id="opRange" type="range" min="20" max="100" step="1" value="80" aria-label="准星透明度，百分比">
+      <div class="qc-size">
+        <span>小窗尺寸</span>
+        <div class="seg3" role="group" aria-label="小窗尺寸">
+          <button type="button" data-size="s" data-active="false" aria-pressed="false">小</button>
+          <button type="button" data-size="m" data-active="true" aria-pressed="true">中</button>
+          <button type="button" data-size="l" data-active="false" aria-pressed="false">大</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="qc-note">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-info-circle-outline"></use></svg>
+      <span>下拉通知栏可添加「准星快捷开关」，任意界面一键显隐。关闭固定后，可在预览中直接拖动悬浮小窗。</span>
+    </p>
+  </main>
+
+  <footer class="bottom-bar">
+    <button type="button" class="btn btn--ghost" id="hideBtn" style="flex:0 0 150px" aria-pressed="false">隐藏悬浮窗</button>
+    <a class="btn btn--primary" href="home.html">完成</a>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var preview = document.getElementById('qcPreview');
+  var worldRet = document.getElementById('worldRet');
+  var floatWin = document.getElementById('floatWin');
+  var floatRet = document.getElementById('floatRet');
+  var swWin = document.getElementById('swWin');
+  var swRet = document.getElementById('swRet');
+  var swLock = document.getElementById('swLock');
+  var swTop = document.getElementById('swTop');
+  var qcDot = document.getElementById('qcDot');
+  var qcStatus = document.getElementById('qcStatus');
+  var qcCode = document.getElementById('qcCode');
+  var opRange = document.getElementById('opRange');
+  var opOut = document.getElementById('opOut');
+  var hideBtn = document.getElementById('hideBtn');
+  var sizeBtns = document.querySelectorAll('.seg3 button');
+
+  var hidden = false;
+  var opacity = 0.8;
+
+  function isOn(el) { return el.dataset.on === 'true'; }
+
+  function placeFloat() {
+    var rect = preview.getBoundingClientRect();
+    if (floatWin.dataset.placed === 'true') return;
+    floatWin.style.left = Math.max(8, rect.width - 60 - 18) + 'px';
+    floatWin.style.top = '16px';
+    floatWin.dataset.placed = 'true';
+  }
+
+  function update() {
+    var winOn = isOn(swWin), retOn = isOn(swRet), lockOn = isOn(swLock), topOn = isOn(swTop);
+
+    floatWin.hidden = hidden || !winOn;
+    floatRet.style.visibility = retOn ? 'visible' : 'hidden';
+    floatWin.dataset.locked = String(lockOn);
+    floatWin.style.zIndex = topOn ? '3' : '1';
+
+    worldRet.style.visibility = (hidden || !retOn) ? 'hidden' : 'visible';
+    worldRet.style.opacity = String(opacity);
+
+    if (hidden) {
+      qcDot.classList.add('dot--off');
+      qcStatus.textContent = '悬浮层已隐藏 · 可在通知栏恢复';
+      qcCode.textContent = 'OVERLAY · OFF';
+    } else if (!winOn && !retOn) {
+      qcDot.classList.add('dot--off');
+      qcStatus.textContent = '小窗与准星均已关闭';
+      qcCode.textContent = 'OVERLAY · STANDBY';
+    } else if (!winOn) {
+      qcDot.classList.remove('dot--off');
+      qcStatus.textContent = '仅显示准星 · 悬浮小窗已关闭';
+      qcCode.textContent = 'OVERLAY · RETICLE ONLY';
+    } else {
+      qcDot.classList.remove('dot--off');
+      qcStatus.textContent = '悬浮层正在运行 · ' + (lockOn ? '固定位置' : '可自由拖动');
+      qcCode.textContent = 'OVERLAY · ON';
+    }
+  }
+
+  function bind(el) {
+    el.addEventListener('click', function () {
+      var on = !isOn(el);
+      el.dataset.on = String(on);
+      el.setAttribute('aria-checked', String(on));
+      update();
+    });
+  }
+  [swWin, swRet, swLock, swTop].forEach(bind);
+
+  function paintRange() {
+    var min = parseFloat(opRange.min), max = parseFloat(opRange.max), val = parseFloat(opRange.value);
+    opRange.style.setProperty('--p', (((val - min) / (max - min)) * 100).toFixed(1) + '%');
+  }
+  opRange.addEventListener('input', function () {
+    opacity = parseFloat(opRange.value) / 100;
+    opOut.innerHTML = opRange.value + '<small>%</small>';
+    paintRange();
+    update();
+  });
+
+  sizeBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      sizeBtns.forEach(function (x) {
+        var on = x === b;
+        x.dataset.active = String(on);
+        x.setAttribute('aria-pressed', String(on));
+      });
+      floatWin.dataset.size = b.dataset.size;
+    });
+  });
+
+  hideBtn.addEventListener('click', function () {
+    hidden = !hidden;
+    hideBtn.textContent = hidden ? '显示悬浮窗' : '隐藏悬浮窗';
+    hideBtn.setAttribute('aria-pressed', String(hidden));
+    hideBtn.classList.toggle('btn--tint', hidden);
+    update();
+  });
+
+  /* 拖动悬浮窗（未锁定时） */
+  var drag = null;
+  floatWin.addEventListener('pointerdown', function (e) {
+    if (isOn(swLock) || hidden || !isOn(swWin)) return;
+    var prect = preview.getBoundingClientRect();
+    var wrect = floatWin.getBoundingClientRect();
+    drag = { id: e.pointerId, ox: e.clientX - wrect.left, oy: e.clientY - wrect.top, prect: prect };
+    floatWin.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  floatWin.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var p = drag.prect;
+    var w = floatWin.offsetWidth;
+    var x = Math.min(Math.max(e.clientX - p.left - drag.ox, 6), p.width - w - 6);
+    var y = Math.min(Math.max(e.clientY - p.top - drag.oy, 6), p.height - w - 6);
+    floatWin.style.left = x + 'px';
+    floatWin.style.top = y + 'px';
+  });
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+  }
+  floatWin.addEventListener('pointerup', endDrag);
+  floatWin.addEventListener('pointercancel', endDrag);
+
+  placeFloat();
+  paintRange();
+  update();
+})();
+</script>
+</body>
+</html>

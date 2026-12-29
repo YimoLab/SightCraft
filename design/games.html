@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="dsh-design" content="app 390x844">
+<title>游戏库 · 准星工坊</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .games-scroll { padding-top: 0; padding-bottom: 16px; }
+
+  .plat-seg {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 12px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 15px;
+  }
+  .plat-seg button {
+    height: 44px; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px; font-weight: 650; color: var(--muted);
+    transition: background var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+  .plat-seg button b { font-family: var(--font-mono); font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); color: var(--subtle); }
+  .plat-seg button[aria-selected="true"][data-platform="mobile"] { background: rgba(53, 208, 224, .12); color: #7FE6F0; box-shadow: inset 0 0 0 1px rgba(53, 208, 224, .32), 0 6px 14px -8px rgba(0, 0, 0, .65); }
+  .plat-seg button[aria-selected="true"][data-platform="mobile"] b { background: rgba(53, 208, 224, .16); color: #7FE6F0; }
+  .plat-seg button[aria-selected="true"][data-platform="pc"] { background: rgba(245, 165, 36, .12); color: #F5B54A; box-shadow: inset 0 0 0 1px rgba(245, 165, 36, .3), 0 6px 14px -8px rgba(0, 0, 0, .65); }
+  .plat-seg button[aria-selected="true"][data-platform="pc"] b { background: rgba(245, 165, 36, .16); color: #F5B54A; }
+
+  /* 当前游戏卡 */
+  .now {
+    position: relative; display: block; overflow: hidden; border-radius: 20px; padding: 12px 15px 11px;
+    background:
+      radial-gradient(60% 90% at 100% 10%, rgba(53, 208, 224, .16), transparent 70%),
+      linear-gradient(135deg, rgba(18, 34, 48, .96), rgba(15, 22, 36, .96));
+    border: 1px solid rgba(53, 208, 224, .28);
+    box-shadow: var(--shadow-card); margin-bottom: 11px;
+  }
+  .now__k { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .12em; color: #7FE6F0; }
+  .now__k i { width: 6px; height: 6px; border-radius: 50%; background: #62E0EE; box-shadow: 0 0 0 3px rgba(53, 208, 224, .16); }
+  .now__title { font-size: 22px; font-weight: 750; letter-spacing: .01em; line-height: 1.25; margin-top: 5px; }
+  .now__tags { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .now__meta { font-size: 11px; color: var(--muted); margin-top: 7px; line-height: 1.5; }
+  .now__art { position: absolute; right: 14px; top: 50%; width: 92px; height: 92px; margin-top: -50px; pointer-events: none; }
+  .now__go {
+    position: absolute; right: 13px; bottom: 12px; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
+    background: rgba(53, 208, 224, .14); color: #7FE6F0; border: 1px solid rgba(53, 208, 224, .26);
+  }
+  .now__go .icon { width: 15px; height: 15px; }
+  .now > .txt { max-width: 232px; position: relative; z-index: 1; }
+
+  .g-tip { display: flex; align-items: center; gap: 8px; margin: 0 2px 12px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+  .g-tip .plat { flex: none; }
+
+  .g-sec { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 7px; }
+  .g-sec h2 { font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+  .g-sec span { font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); }
+
+  .g-list { border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
+  .g-row { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 7px 12px; position: relative; transition: background var(--dur-fast); }
+  .g-row:active { background: var(--surface-2); }
+  .g-row + .g-row::before { content: ""; position: absolute; left: 64px; right: 0; top: 0; height: 1px; background: var(--line); }
+  .gtile {
+    width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center;
+    font-size: 15px; font-weight: 800; letter-spacing: -.02em; color: #F8FAFC;
+    background: linear-gradient(145deg, var(--g1, #334155), var(--g2, #1E293B));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 16px -10px rgba(0, 0, 0, .8);
+    border: 1px solid rgba(255, 255, 255, .12);
+  }
+  .g-row__name { font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: .01em; display: flex; align-items: center; gap: 6px; }
+  .g-row__meta { font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-row > .icon { width: 17px; height: 17px; color: var(--subtle); flex: none; }
+  .g-now { font-family: var(--font-mono); font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--ok-soft); color: var(--ok); }
+
+  .g-note { margin: 11px 6px 0; font-size: 11px; line-height: 1.65; color: var(--subtle); text-align: center; }
+  .g-note b { font-weight: 600; color: var(--muted); }
+  .pc-how { margin-top: 12px; padding: 12px 14px 11px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
+  .pc-how__head { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .pc-how__k { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: .1em; color: #F5B54A; }
+  .pc-how__head h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+  .pc-how__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .pc-how__steps li { display: flex; align-items: flex-start; gap: 9px; }
+  .pc-how__n { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: rgba(245, 165, 36, .12); color: #F5B54A; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; box-sizing: border-box; }
+  .pc-how__step { min-width: 0; }
+  .pc-how__step b { display: block; font-size: 12px; font-weight: 650; color: var(--ink); line-height: 1.35; }
+  .pc-how__step span { display: block; font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 1px; }
+  .pc-how__note { margin: 9px 0 0; font-size: 11px; color: var(--subtle); line-height: 1.5; }
+  .pc-how__link { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; color: #F5B54A; }
+  .pc-how__link .icon { width: 16px; height: 16px; }
+  .panel[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <c-statusbar></c-statusbar>
+
+  <header class="topbar">
+    <a class="icon-btn" href="home.html" aria-label="返回首页">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-left-outline"></use></svg>
+    </a>
+    <h1 class="topbar__title">游戏库</h1>
+    <span class="topbar__spacer"></span>
+  </header>
+
+  <main class="scroll games-scroll">
+    <div class="plat-seg" role="tablist" aria-label="选择游戏平台">
+      <button type="button" role="tab" data-platform="mobile" aria-selected="true">手游 <b>9</b></button>
+      <button type="button" role="tab" data-platform="pc" aria-selected="false">端游 <b>6</b></button>
+    </div>
+
+    <!-- 手游 -->
+    <section class="panel" data-panel="mobile" aria-label="手游库">
+      <a class="now" href="converter.html?platform=mobile&amp;game=hpjy" aria-label="当前手游和平精英，去调整灵敏度">
+        <div class="txt">
+          <span class="now__k"><i></i>当前游戏 · 正在使用</span>
+          <div class="now__title">和平精英</div>
+          <div class="now__tags">
+            <span class="plat plat--mobile">手游</span>
+            <span class="badge">战术竞技</span>
+            <span class="badge">团队竞技</span>
+          </div>
+          <p class="now__meta">触屏 + 陀螺仪 · 已关联 2 套灵敏度方案</p>
+        </div>
+        <svg class="now__art" viewBox="0 0 92 92" aria-hidden="true">
+          <defs>
+            <radialGradient id="nowGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#35D0E0" stop-opacity=".3"/>
+              <stop offset="1" stop-color="#35D0E0" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="46" cy="46" r="44" fill="url(#nowGlow)"/>
+          <circle cx="46" cy="46" r="34" fill="none" stroke="rgba(127,230,240,.35)" stroke-width="1" stroke-dasharray="2 6"/>
+          <circle cx="46" cy="46" r="24" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1"/>
+          <path d="M46 8v8M46 76v8M8 46h8M76 46h8" stroke="rgba(255,255,255,.4)" stroke-width="1.4" stroke-linecap="round"/>
+          <g filter="drop-shadow(0 0 8px rgba(255,59,48,.6))">
+            <circle cx="46" cy="46" r="13.5" fill="none" stroke="#000" stroke-width="5.6"/>
+            <circle cx="46" cy="46" r="13.5" fill="none" stroke="#FF3B30" stroke-width="3"/>
+            <circle cx="46" cy="46" r="3.6" fill="#FF3B30"/>
+          </g>
+        </svg>
+        <span class="now__go" aria-hidden="true"><svg class="icon"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg></span>
+      </a>
+
+      <div class="g-sec"><h2>更多手游</h2><span>8 GAMES · 触屏 / 陀螺仪</span></div>
+      <div class="g-list">
+        <a class="g-row" href="converter.html?platform=mobile&amp;game=valm">
+          <span class="gtile" style="--g1:#5B2430;--g2:#1F0E13">瓦</span>
+          <span class="grow">
+            <span class="g-row__name">无畏契约：源能行动 <span class="plat plat--mobile">新</span></span>
+            <span class="g-row__meta" style="display:block">战术射击 · 第一人称 · 触屏 + 陀螺仪</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=mobile&amp;game=aqtw">
+          <span class="gtile" style="--g1:#3B4A2E;--g2:#151B12">暗</span>
+          <span class="grow">
+            <span class="g-row__name">暗区突围</span>
+            <span class="g-row__meta" style="display:block">战术撤离 · 第一人称 · 触屏 + 陀螺仪</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=mobile&amp;game=sjxd">
+          <span class="gtile" style="--g1:#1F4E5A;--g2:#0D1F27">三</span>
+          <span class="grow">
+            <span class="g-row__name">三角洲行动手游 <span class="plat plat--mobile">新</span></span>
+            <span class="g-row__meta" style="display:block">战术射击 · 第一人称 · 触屏 + 陀螺仪</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=mobile&amp;game=codm">
+          <span class="gtile" style="--g1:#4B2E2A;--g2:#1C1110">C</span>
+          <span class="grow">
+            <span class="g-row__name">使命召唤手游</span>
+            <span class="g-row__meta" style="display:block">竞技对枪 · 第一人称 · 触屏 + 陀螺仪</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=mobile&amp;game=cfm">
+          <span class="gtile" style="--g1:#4A2A3A;--g2:#1B0F16">CF</span>
+          <span class="grow">
+            <span class="g-row__name">穿越火线：枪战王者</span>
+            <span class="g-row__meta" style="display:block">竞技对枪 · 第一人称 · 触屏 + 陀螺仪</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=mobile&amp;game=hyxd">
+          <span class="gtile" style="--g1:#3D3A22;--g2:#17160D">荒</span>
+          <span class="grow">
+            <span class="g-row__name">荒野行动</span>
+            <span class="g-row__meta" style="display:block">战术竞技 · 第三人称 · 触屏 + 陀螺仪</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=mobile&amp;game=gnhero">
+          <span class="gtile" style="--g1:#2C3766;--g2:#12172B">高</span>
+          <span class="grow">
+            <span class="g-row__name">高能英雄</span>
+            <span class="g-row__meta" style="display:block">英雄竞技 · 第一人称 · 触屏 + 陀螺仪</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=mobile&amp;game=xcp">
+          <span class="gtile" style="--g1:#5A3B22;--g2:#1E130B">香</span>
+          <span class="grow">
+            <span class="g-row__name">香肠派对</span>
+            <span class="g-row__meta" style="display:block">休闲竞技 · 第三人称 · 触屏</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+      </div>
+    </section>
+
+    <!-- 端游 -->
+    <section class="panel" data-panel="pc" aria-label="端游库" hidden>
+      <p class="g-tip"><span class="plat plat--pc">端游</span><span>端游准星在游戏内手动设置；这里提供模板参数与鼠标 eDPI 换算。</span></p>
+      <div class="g-sec"><h2>全部端游</h2><span>6 GAMES · 鼠标 DPI</span></div>
+      <div class="g-list">
+        <a class="g-row" href="converter.html?platform=pc&amp;game=valorant">
+          <span class="gtile" style="--g1:#5B2430;--g2:#1F0E13">瓦</span>
+          <span class="grow">
+            <span class="g-row__name">无畏契约</span>
+            <span class="g-row__meta" style="display:block">战术射击 · 竞技 · 鼠标 DPI + eDPI</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=pc&amp;game=cs2">
+          <span class="gtile" style="--g1:#5A431F;--g2:#1E160B">CS</span>
+          <span class="grow">
+            <span class="g-row__name">反恐精英2</span>
+            <span class="g-row__meta" style="display:block">战术射击 · 竞技 · 鼠标 DPI + eDPI</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=pc&amp;game=delta">
+          <span class="gtile" style="--g1:#1F4E5A;--g2:#0D1F27">三</span>
+          <span class="grow">
+            <span class="g-row__name">三角洲行动</span>
+            <span class="g-row__meta" style="display:block">战术射击 · 烽火地带 · 鼠标 DPI + eDPI</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=pc&amp;game=apex">
+          <span class="gtile" style="--g1:#5A2A20;--g2:#1D0F0B">AP</span>
+          <span class="grow">
+            <span class="g-row__name">Apex 英雄</span>
+            <span class="g-row__meta" style="display:block">英雄大逃杀 · 鼠标 DPI + eDPI</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=pc&amp;game=ow2">
+          <span class="gtile" style="--g1:#33415E;--g2:#121927">OW</span>
+          <span class="grow">
+            <span class="g-row__name">守望先锋2</span>
+            <span class="g-row__meta" style="display:block">英雄射击 · 鼠标 DPI + eDPI</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+        <a class="g-row" href="converter.html?platform=pc&amp;game=pubg">
+          <span class="gtile" style="--g1:#3A4525;--g2:#14190D">绝</span>
+          <span class="grow">
+            <span class="g-row__name">绝地求生</span>
+            <span class="g-row__meta" style="display:block">战术大逃杀 · 鼠标 DPI + eDPI</span>
+          </span>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+      </div>
+
+      <div class="pc-how" aria-label="端游准星使用方法">
+        <div class="pc-how__head"><span class="pc-how__k">PC · HOW TO</span><h3>端游准星这样用</h3></div>
+        <ol class="pc-how__steps">
+          <li><span class="pc-how__n">01</span><div class="pc-how__step"><b>选模板</b><span>在模板库选一套端游准星，记下各项参数。</span></div></li>
+          <li><span class="pc-how__n">02</span><div class="pc-how__step"><b>游戏内设置</b><span>游戏内打开「设置 → 准星」，按项手动填写。</span></div></li>
+          <li><span class="pc-how__n">03</span><div class="pc-how__step"><b>迁移鼠标手感</b><span>换 DPI 时用换算器算 eDPI，再微调灵敏度。</span></div></li>
+        </ol>
+        <p class="pc-how__note">端游不向游戏进程注入，也不叠加在游戏画面上。</p>
+        <a class="pc-how__link" href="templates.html">去模板库挑端游准星
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#ic-tabler-chevron-right-outline"></use></svg>
+        </a>
+      </div>
+    </section>
+
+    <p class="g-note"><b>适配清单为静态示意，不读取设备上已安装的应用。</b><br>游戏名称与商标归各自权利人所有，进入游戏请遵守对应用户协议。</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  var tabs = document.querySelectorAll('.plat-seg button');
+  var panels = document.querySelectorAll('.panel');
+  function select(platform) {
+    tabs.forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.platform === platform)); });
+    panels.forEach(function (p) { p.hidden = p.dataset.panel !== platform; });
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { select(t.dataset.platform); }); });
+  var want = new URLSearchParams(location.search).get('platform');
+  select(want === 'pc' ? 'pc' : 'mobile');
+})();
+</script>
+</body>
+</html>

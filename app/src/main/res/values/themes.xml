@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 窗口级主题（冷启动底色）；页面视觉由 Compose 主题负责（M0-03） -->
+    <style name="Theme.SightCraft" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sc_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
