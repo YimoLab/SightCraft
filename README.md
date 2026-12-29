@@ -12,6 +12,7 @@
 | 高保真设计稿 | `design/` | 20 屏 HTML + `tokens.css`；D3 规定颜色 / 圆角 / 语义色**以 `tokens.css` 为准**（`design/README.md` 的「设计语言」表是旧色板，勿照抄） |
 | W2 开发记录 | `docs/W2_开发记录.md` | M0-03 / M1-01 / M3-03 的口径、公式、用例与遗留 |
 | W3 开发记录 | `docs/W3_开发记录.md` | M1-02 / M1-03 / M1-04 的窗口参数、定位数学、服务与更新管线、权限变更、G2 真机验证记录 |
+| W4 开发记录 | `docs/W4_开发记录.md` | M1-05 位置调整、M2-01 悬浮小窗、M3-01 预设仓库、M3-06 草稿的规则与真机验证记录 |
 | M0-01 PoC 结论 | `docs/M0-01_PoC结论报告.md` | 5 项 PoC 结论与小米机实测记录 |
 
 冲突裁决：视觉 / 文案 / 交互以 `design/` + `tokens.css` 为准；版本归属（MVP / V1 / V2）以 PRD v1.1 + 计划 v1.2 为准。
@@ -20,11 +21,11 @@
 
 | 模块 | 类型 | 职责 | 对应任务 |
 |---|---|---|---|
-| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、导航装配；首页原型（`home/`，W3 起由 `HomeRoute` 开关 / 快捷预设驱动真实悬浮准星）；debug 专属 G2 验证面板（`src/debug`） | M0-02、M0-03、M1-02 ~ M1-04 |
-| `:core:model` | Kotlin/JVM | 领域模型：`Preset` / `ReticleParams` / `OverlayState` / `AppSettings`、取值范围与色板（纯 Kotlin，单测最快） | M0-04 |
-| `:core:data` | Android Library | DataStore + kotlinx.serialization：`PersistedState`、`StateRepository`、读取失败回退默认并提示；`codec`：准星码 CrossCode 编解码（CRC16-CCITT + Base64URL） | M0-04、M3-03 |
+| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、导航装配；首页原型（`home/`，W3 起由 `HomeRoute` 开关 / 快捷预设驱动真实悬浮准星，W4 起落盘位置与小窗配置）；`overlay/` 映射与提交落盘；`presets/` 预设应用动作；debug 专属 G2 / W4 验证面板（`src/debug`） | M0-02、M0-03、M1-02 ~ M1-05、M2-01、M3-01、M3-06 |
+| `:core:model` | Kotlin/JVM | 领域模型：`Preset` / `ReticleParams` / `ReticleShape` / `BallSize` / `PresetDraft` / `OverlayState` / `AppSettings`、取值范围与色板（纯 Kotlin，单测最快） | M0-04、M2-01、M3-06 |
+| `:core:data` | Android Library | DataStore + kotlinx.serialization：`PersistedState`、`StateRepository`、读取失败回退默认并提示；`PresetRepository`（CRUD / 3 套上限 / 排序，M3-01）、`DraftRepository`（M3-06）；`codec`：准星码 CrossCode 编解码（CRC16-CCITT + Base64URL） | M0-04、M3-01、M3-03、M3-06 |
 | `:core:designsystem` | Android Library (Compose) | `tokens.css` → Compose 深浅色 Theme（颜色 / 字体 / 圆角 / 间距 / 动效）、38+1 个 Vector 图标、`Sc*` 基础组件 15 个 | M0-03 |
-| `:core:overlay` | Android Library | 悬浮准星引擎：`CrosshairRenderer`（7 形状纯几何 + Canvas，M1-01）、`OverlayWindowLayout`（尺寸 / 居中 / 安全区 / 偏移数学）、`CrosshairOverlayView`、`OverlayService`（specialUse 前台服务 + 悬浮窗 + 更新管线，M1-02 ~ M1-04）、`OverlayController` / `OverlayRuntime`；位置调整（M1-05）待 W4 | E1（W2–W4） |
+| `:core:overlay` | Android Library | 悬浮准星引擎：`CrosshairRenderer`（7 形状纯几何 + Canvas，M1-01）、`OverlayWindowLayout`（尺寸 / 居中 / 安全区 / 偏移 / 小窗位置与吸边数学）、`CrosshairOverlayView`（含调整模式引导环与触摸）、`FloatingBallView`（M2-01 小窗：三档尺寸 / 锁定徽标 / 静置变淡）、`OverlayService`（specialUse 前台服务 + 准星窗口 + 小窗窗口 + 更新管线，M1-02 ~ M1-05、M2-01）、`OverlayController` / `OverlayRuntime` | E1（W2–W4） |
 | `:feature:editor` | Android Library (Compose) | 准星编辑页 P05 | M5-03（W9） |
 | `:feature:presets` | Android Library (Compose) | 准星库 / 官方模板 P04 | M5-02（W8） |
 | `:tools:poc` | Android Application（PoC 测试包） | M0-01 PoC 实验室（`com.sightcraft.poc`）：悬浮准星、旋转重居中、specialUse 前台服务心跳、触摸穿透计数区、日志；独立包名，**不进入 `:app` 正式包与正式 Manifest** | M0-01 |
@@ -88,7 +89,7 @@ repository.storageNotice.collect { notice -> if (notice != null) { /* 提示用�
 
 - 存储文件：`files/datastore/sightcraft_state.json`（`encodeDefaults = true`、`ignoreUnknownKeys = true`）。
 - 文件损坏 / 无法解析：自动替换为默认状态并发出 `StorageNotice.FallbackToDefaults`，不崩溃。
-- 预设 CRUD、免费 3 套上限、排序等业务规则由 M3-01 在 `StateRepository.update` 之上实现。
+- 预设 CRUD、免费 3 套上限、排序等业务规则由 `PresetRepository`（M3-01，W4）在 `StateRepository` 之上实现，见下文「预设仓库与草稿用法」。
 
 ## 设计系统用法（M0-03）
 
@@ -106,7 +107,7 @@ SightCraftTheme(darkTheme = true) {            // 默认深色；false 走 token
 
 - 令牌唯一来源 `design/tokens.css`（D3）；页面边距 20dp（`SightCraftSpacing.pad`，PRD 写 16dp 但设计稿为 20px，按 D3 取 20）。
 - 组件清单与视觉口径见 `docs/W2_开发记录.md`；图标 `SightCraftIcons` 由 `design/icons.svg` 生成（24dp 网格 Vector，`ScIcon` 以 `tint` 着色）。
-- 首页原型 `com.sightcraft.app.home.HomeContent`（状态无关）+ `HomeRoute`（接线 `StateRepository` 与 `OverlayController`）为 W2 / W3 验收页（`design/home.html` → Compose），后续由 M5-01 正式首页替换；快捷预设 `QuickPresets`（`HomePresets.kt`）暂为内置，M3-01 起由数据层内置预设替代。
+- 首页原型 `com.sightcraft.app.home.HomeContent`（状态无关）+ `HomeRoute`（接线 `StateRepository` 与 `OverlayController`）为 W2 / W3 验收页（`design/home.html` → Compose），后续由 M5-01 正式首页替换；快捷预设 `QuickPresets`（`HomePresets.kt`）暂为内置，M3-02（W5，首装写入 3 推荐 + 12 官方模板）起由数据层内置预设替代。
 
 ## 准星渲染用法（M1-01）
 
@@ -122,28 +123,77 @@ CrosshairRenderer.draw(canvas, geometry, params, centerX = w / 2f, centerY = h /
 
 - `size` = 整体外接尺寸（含描边），彩色层外接半宽 `max(0.5, size/2 − outline)`；`gap` = 中心留空半径占彩色外接半宽的比例；`outline` 由彩色图元外扩（点 +o、环 / 线描边 +2o）；`rotation` 在 `draw` 中生效，`animation` 属 V1 未实现。各形状公式见 `docs/W2_开发记录.md`。
 
-## 悬浮准星服务用法（M1-02 ~ M1-04，W3）
+## 悬浮准星服务用法（M1-02 ~ M1-05、M2-01，W3–W4）
 
 ```kotlin
 // AppContainer 中持有唯一入口（与 OverlayService 同进程）
 val controller: OverlayController = OverlayController(appContext)
-val status: StateFlow<OverlayStatus> = controller.status   // running / visible / paused / content / lastError / 时延 / 窗口位置
+val status: StateFlow<OverlayStatus> = controller.status   // running / paused / lastError / 时延 / 窗口位置 / 偏移比例 / 小窗状态与提交序号
 
-// 开启（首帧形状 + 全部参数 + 偏移比例随 Intent 传入）；更新；停止
-controller.start(content = OverlayContent(ReticleShape.DOT_RING, params), offsetXRatio = 0f, offsetYRatio = 0f)
+// 开启（首帧形状 + 全部参数 + 偏移比例 + 小窗配置随 Intent 传入）；更新；停止
+controller.start(
+    content = OverlayContent(ReticleShape.DOT_RING, params),
+    offsetXRatio = 0f, offsetYRatio = 0f,
+    ball = BallConfig(visible = true, size = BallSize.MEDIUM, locked = false, xRatio = 0.38f, yRatio = -0.96f),
+)
 controller.update(OverlayContent(ReticleShape.CROSS, params.copy(size = 28)))   // 运行中实时生效；未运行为 no-op
 controller.stop()
+
+// 位置调整（M1-05）：进入后准星窗口临时可触摸（≥48dp 触控区、虚线引导环），拖动松手提交；归中清零偏移
+controller.setPositionAdjustMode(true)   // 退出时恢复不可触摸
+controller.recenter()
+
+// 悬浮小窗（M2-01）：显示 / 隐藏、三档尺寸、锁定（禁止拖动）、按比例定位（均返回 false = 服务未运行）
+controller.setBallVisible(true)
+controller.setBallSize(BallSize.LARGE)
+controller.setBallLocked(true)
+controller.setBallPosition(0.38f, -0.96f)
 
 // 权限：SYSTEM_ALERT_WINDOW 需用户授权，缺失时跳系统页
 if (!controller.canDrawOverlays()) startActivity(controller.overlayPermissionIntent())
 ```
 
-- 窗口：`TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_FOCUSABLE | NOT_TOUCHABLE | LAYOUT_IN_SCREEN | HARDWARE_ACCELERATED`，`gravity = TOP or START`，边长 `ceil((2 × geometry.halfExtentDp + 4dp) × density)`（包围盒 + 抗锯齿留白，不铺满）。
+- 准星窗口：`TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_FOCUSABLE | NOT_TOUCHABLE | LAYOUT_IN_SCREEN | HARDWARE_ACCELERATED`，`gravity = TOP or START`，边长 `ceil((2 × geometry.halfExtentDp + 4dp) × density)`（包围盒 + 抗锯齿留白，不铺满）。
 - 定位（`OverlayWindowLayout`，纯 Kotlin）：默认锚点 = `WindowMetrics.bounds` 几何中心；偏移 × 最短边比例；窗口中心优先夹在安全区（系统栏 + `displayCutout` inset）内，安全区放不下时退回显示区域。`onConfigurationChanged` 重新计算尺寸与位置（不重建窗口）。
-- 更新管线：边长不变只 `invalidate()`；边长变化才 `updateViewLayout`；`ACTION_SCREEN_OFF` 隐藏暂停，`SCREEN_ON`（未锁屏）/ `USER_PRESENT`（解锁）恢复；不持有 WakeLock；静止零重绘。小米机实测调度 0.1–3 ms、绘制 18–57 ms。
+- 位置调整（M1-05）：调整模式去掉 `NOT_TOUCHABLE` 并保证 ≥48dp 触控区（保持中心）；拖动每帧 `positionForCenter` + `updateViewLayout`（不重建窗口）；松手 / 归中把中心偏移**量化到 1dp** 再换算比例（`ratiosForCenter`），经 `OverlayStatus.offsetCommitSeq` 通知上层落盘（`:app` `PersistOverlayCommits` 写 `OverlayState.offsetXRatio / offsetYRatio`）。旋转时按比例还原（`centerForRatios`）。
+- 悬浮小窗（M2-01，D10）：边长 48 / 60 / 72dp（小 / 中 / 大，默认中），`BALL_WINDOW_FLAGS` 可触摸不抢焦点；`FloatingBallView` 绘制圆角底板 + 当前准星预览 + 拖动手柄 + 锁定徽标，静置 3s 变淡到 40%（触碰恢复）；拖动松手 `snapBall` 吸附最近安全区边并量化比例记入 `OverlayState.ballX / ballY`（`ballCommitSeq`）；`AppSettings.ballSize / ballLocked` 持久化尺寸与锁定。
+- 更新管线：参数 / 位置变化走 `updateViewLayout` 只改 `lp`，参数变化边长不变只 `invalidate()`；`ACTION_SCREEN_OFF` 隐藏暂停（准星与小窗），`SCREEN_ON`（未锁屏）/ `USER_PRESENT`（解锁）恢复；不持有 WakeLock；静止零重绘（小窗仅在触摸后有一次 3s 静置定时）。小米机实测调度 0.1–3 ms、绘制 18–57 ms。
 - 前台服务：`specialUse` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`（声明在 `:core:overlay` Manifest，`exported=false`），低优先级渠道 `crosshair_running`「准星运行中」，点击通知回 App（完整通知栏控制属 M2-03）。
-- 已知平台行为：HyperOS 会把 overlay 窗口 `alpha` 写成 0.8（显式 `alpha = 1f` 无效）；MIUI「显示悬浮窗」是独立于 appops 的二道门——均见 `docs/W3_开发记录.md` §2.3 / §8。
-- G2 真机验证面板仅在 debug：`adb shell am start -n com.sightcraft.app.debug/com.sightcraft.app.debug.G2DebugActivity`（7 形状与全参数巡览、窗口 / 时延回显）。
+- 已知平台行为：HyperOS 会把准星 overlay 窗口 `alpha` 写成 0.8（显式 `alpha = 1f` 无效；小窗窗口未见）；MIUI「显示悬浮窗」是独立于 appops 的二道门——均见 `docs/W3_开发记录.md` §2.3 / §8。
+- debug 真机验证面板（仅 debug）：`G2DebugActivity`（`adb shell am start -n com.sightcraft.app.debug/com.sightcraft.app.debug.G2DebugActivity`，7 形状与全参数巡览、窗口 / 时延回显）；`W4DebugActivity`（`...com.sightcraft.app.debug.W4DebugActivity`，位置调整 / 小窗 / 预设仓库 / 草稿）。
+
+## 预设仓库与草稿用法（M3-01 / M3-06，W4）
+
+```kotlin
+// AppContainer 中持有唯一实例（基于 StateRepository 的原子读改写）
+val presets: PresetRepository = container.presetRepository
+val drafts: DraftRepository = container.draftRepository
+val actions: PresetActions = container.presetActions   // 应用预设到悬浮准星
+
+presets.presets.collect { list -> /* 按 sortOrder 排序的 内置 + 自定义 预设 */ }
+
+when (val r = presets.create(name = "我的红点", shape = ReticleShape.DOT, params = params)) {
+    is PresetResult.Success -> { /* r.value 已落盘 */ }
+    is PresetResult.Failure -> showMessage(r.error.message)   // 如 LIMIT_REACHED「免费版最多保存 3 套自定义预设，升级 Pro 不限」
+}
+presets.update(id, name, shape, params); presets.rename(id, name); presets.duplicate(id); presets.delete(id)
+presets.reorder(orderedIds)   // 必须恰好是全部预设 id 的一个排列，否则 INVALID_ORDER
+presets.setActive(id)
+
+when (actions.apply(preset)) {   // 记录 activePresetId；运行中实时更新（UPDATED_LIVE / SELECTED_ONLY）
+    actions.ApplyOutcome.UPDATED_LIVE -> {}
+    else -> {}
+}
+actions.applyAndEnable(preset)   // 未运行则带持久化偏移与小窗配置启动；无悬浮窗权限 → NEEDS_OVERLAY_PERMISSION
+
+// 草稿（M3-06）：与预设同一 DataStore 文件，每次 save 原子落盘，杀进程后可恢复
+drafts.save(presetId = presetId, name = name, shape = shape, params = params)
+drafts.clear()
+```
+
+- 规则：名称 trim 后 1–16 个 **code point**；参数须在 `ReticleLimits.isWithinRange` 内；自定义预设免费上限 `ReticleLimits.MAX_FREE_PRESETS`（3，内置模板不计入，但复制内置得到的是自定义预设、计入上限）；内置模板只读（可复制 / 应用 / 参与排序）；删除被 `activePresetId` 引用的预设会一并清空当前预设，若草稿正对应它则一并清草稿。
+- 错误以 `PresetError` 枚举给出（中文 `message` 可直接展示）。内置模板首装写入属 M3-02（W5）。
+- 草稿触发时机（输入停顿防抖 / 恢复提示）由编辑器 UI（M5-03）决定；`PresetDraft` 存于 `PersistedState.draft`（`schemaVersion` 仍 1，纯增量字段）。
 
 ## 准星码用法（M3-03）
 
@@ -173,6 +223,19 @@ when (val result = CrossCode.decode(pastedText)) {
 ## 许可证
 
 本项目为 **YimoLab 的专有财产，保留所有权利**（详见根目录 `LICENSE`）。未经书面许可，不得复制、分发、修改或用于商业用途；仓库公开展示不构成任何许可。
+
+## W4 进度（2026-12-29）
+
+| 任务 | 状态 | 说明 |
+|---|---|---|
+| M1-04 实时更新管线（剩余 0.5） | ✅ 完成 | 位置调整拖动 / 小窗拖动吸附全部走 `updateViewLayout` 仅改 `lp`（不重建窗口）；`PresetActions.apply` 同进程同步更新，真机 14.1 ms（≤ 200 ms 目标）；`OverlayStatus` 增加 `offsetCommitSeq` / `ballCommitSeq` 等 |
+| M1-05 位置调整 | ✅ 完成 | 调整模式临时可触摸（仅去掉 `NOT_TOUCHABLE`、≥48dp 触控区 48→144px、保持中心、虚线引导环）、拖动 `positionForCenter` + `updateViewLayout`、松手 / 归中 1dp 量化比例提交、退出立即恢复不可触摸；`PersistOverlayCommits` 落盘 `offsetXRatio / offsetYRatio`；旋转按比例还原；真机拖动 / 提交 / 归中 / 旋转 / 穿透全部通过 |
+| M2-01 悬浮小窗 | ✅ 完成 | `BallSize` 小 48 / 中 60 / 大 72dp（D10，默认中）+ `FloatingBallView`（准星预览、拖动手柄、锁定徽标与描边、静置 3s → 0.4 透明 180ms）+ `OverlayService` 小窗窗口（可触摸不抢焦点、拖动跟随、松手吸最近安全区边、锁定禁止拖动、灭屏暂停、旋转重排）；`AppSettings.ballSize / ballLocked` + `OverlayState.ballX / ballY` 持久化；真机验证吸边 / 三档 / 锁定 / 隐藏记忆 / 静置变淡 / 重启恢复 |
+| M3-01 预设仓库 | ✅ 完成（内置写入属 M3-02，W5） | `:core:data` `PresetRepository`（列表 / 新建 / 编辑 / 重命名 / 复制 / 删除 / 排序 / 设当前；名称 1–16 code point、参数范围、免费 3 套上限、内置只读、复制自动去重命名、删除清 active 与匹配草稿、排序全排列校验）+ `PresetError` / `PresetResult`；`:app` `PresetActions`（应用 / 应用并开启）；真机验证 3 套上限、应用 14.1 ms、冷启动应用并开启 103.6 ms、改名 / 删除 / 复制 / 排序落盘；首页快捷预设仍为 W3 硬编码，M3-02 替换 |
+| M3-06 草稿自动保存 | ✅ 完成（持久化层） | `PresetDraft` + `PersistedState.draft`（schema 仍 1，增量字段）+ `StateRepository.updateDraft / clearDraft` + `DraftRepository`（save / clear / draft 流）；真机保存后 `am force-stop` 重开面板草稿仍在；编辑器防抖触发与恢复提示属 M5-03（W9） |
+| W4 真机验收 | ✅（小米机） | debug 专属 `W4DebugActivity` 逐项走查（位置调整、小窗、预设仓库、草稿、首页路径），记录见 `docs/W4_开发记录.md` §7；验证后设备已清理回空白状态。折叠屏 / 多厂商仍随 PoC-4 待补 |
+
+详见 `docs/W4_开发记录.md`（位置调整 / 小窗 / 预设仓库 / 草稿的规则、单测 127 条、真机验证记录与遗留）。下一步 W5：M3-02 内置模板首装写入、M2-02 小窗菜单、M3-04、M3-07 → G3 内部可用包。
 
 ## W3 进度（2026-12-29）
 
