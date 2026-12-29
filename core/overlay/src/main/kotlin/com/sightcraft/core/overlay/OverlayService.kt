@@ -20,23 +20,33 @@ import android.os.Looper
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import com.sightcraft.core.model.BallSize
 import com.sightcraft.core.model.ReticleAnimation
 import com.sightcraft.core.model.ReticleParams
 import com.sightcraft.core.model.ReticleShape
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * 悬浮准星前台服务（M1-02 悬浮窗管理 / M1-03 前台服务 / M1-04 实时更新管线）。
+ * 悬浮准星前台服务（M1-02 悬浮窗管理 / M1-03 前台服务 / M1-04 实时更新管线 / M1-05 位置调整 / M2-01 悬浮小窗）。
  *
  * 职责：
  * - 以 `specialUse` 前台服务常驻（低优先级通知「准星运行中」），Android 14+ 显式传 `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`；
- * - 通过 `TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE | FLAG_LAYOUT_IN_SCREEN | FLAG_HARDWARE_ACCELERATED`
- *   添加一个「包围盒 + 抗锯齿留白」大小的悬浮窗（不铺满屏幕），默认居中并避让挖孔 / 系统栏；
- * - 参数变化只 `invalidate()`，窗口边长变化才 `updateViewLayout`（不重建窗口）；
- * - `ACTION_SCREEN_OFF` 暂停（隐藏窗口），`ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` 恢复；不持有 WakeLock；
+ * - 准星窗口：`TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE | FLAG_LAYOUT_IN_SCREEN | FLAG_HARDWARE_ACCELERATED`，
+ *   默认居中并避让挖孔 / 系统栏；参数变化只 `invalidate()`，窗口边长变化才 `updateViewLayout`（不重建窗口）；
+ * - 位置调整模式（M1-05）：临时去掉 `FLAG_NOT_TOUCHABLE` 并把窗口扩到至少 48dp 触控区（中心不变），
+ *   拖动只走 `updateViewLayout`（M1-04 剩余管线的位置路径）；松手按 1dp 精度量化偏移并提交，归中恢复偏移 0；
+ *   退出模式立即恢复 `FLAG_NOT_TOUCHABLE`；
+ * - 悬浮小窗（M2-01）：独立可触摸 overlay 窗口，三档尺寸 / 拖动 / 松手吸边 / 最短边比例记忆 / 静置 3 秒 40% 透明 /
+ *   触摸恢复 / 固定小窗位置锁 / 可关闭；与准星同时受灭屏暂停与旋转重排管理；
+ * - `ACTION_SCREEN_OFF` 暂停（隐藏两个窗口），`ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` 恢复；不持有 WakeLock；
  * - `onConfigurationChanged`（旋转 / 折叠 / 分辨率 / 密度变化）按当前 WindowMetrics 重算窗口尺寸与位置；
  * - 状态写入 [OverlayRuntime.status]；失败原因写入 `lastError`（不崩溃）。
  *
@@ -56,6 +66,26 @@ class OverlayService : Service() {
 
     /** 灭屏 / 锁屏暂停中。 */
     private var screenPaused = false
+
+    // ---- M1-05 位置调整 ----
+    private var positionAdjusting = false
+    private var adjustDragging = false
+    private var adjustMoveLogged = false
+    private var adjustGrabDx = 0f
+    private var adjustGrabDy = 0f
+    private var offsetCommitSeq = 0
+
+    // ---- M2-01 悬浮小窗 ----
+    private var ballView: FloatingBallView? = null
+    private var ballLayoutParams: WindowManager.LayoutParams? = null
+    private var ballConfig = BallConfig()
+    private var ballDragging = false
+    private var ballMoveLogged = false
+    private var ballGrabDx = 0f
+    private var ballGrabDy = 0f
+    private var ballDimmed = false
+    private var ballSnapEdge: String? = null
+    private var ballCommitSeq = 0
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -104,6 +134,7 @@ class OverlayService : Service() {
             }
             offsetXRatio = intent.getFloatExtra(EXTRA_OFFSET_X, 0f)
             offsetYRatio = intent.getFloatExtra(EXTRA_OFFSET_Y, 0f)
+            ballConfig = intent.toBallConfig()
             applyContent(content)
             return START_STICKY
         }
@@ -125,18 +156,44 @@ class OverlayService : Service() {
         super.onConfigurationChanged(newConfig)
         val view = overlayView ?: return
         val lp = layoutParams ?: return
+        val area = currentArea()
+        val insets = currentSafeInsets()
         // 密度可能随「显示大小」设置变化：按当前 resources 重新计算窗口边长、位置并重绘
-        val side = view.requiredSidePx()
+        val side = windowSideFor(view)
         lp.width = side
         lp.height = side
-        positionWindow(lp, side)
+        positionWindow(lp, side, area, insets)
         windowManager.updateViewLayout(view, lp)
         view.invalidate()
+
+        val ball = ballView
+        val ballLp = ballLayoutParams
+        if (ball != null && ballLp != null) {
+            val ballSide = ballSidePx()
+            ballLp.width = ballSide
+            ballLp.height = ballSide
+            val point = OverlayWindowLayout.ballPosition(area, insets, ballSide, ballConfig.xRatio, ballConfig.yRatio)
+            ballLp.x = point.x
+            ballLp.y = point.y
+            windowManager.updateViewLayout(ball, ballLp)
+            ball.invalidate()
+            OverlayRuntime.update {
+                it.copy(
+                    ballX = ballLp.x,
+                    ballY = ballLp.y,
+                    ballSidePx = ballSide,
+                    ballXRatio = ballConfig.xRatio,
+                    ballYRatio = ballConfig.yRatio,
+                )
+            }
+            Log.i(TAG, "ball config changed -> reposition x=${ballLp.x} y=${ballLp.y} side=${ballSide}px")
+        }
         updateWindowStatus(lp, side)
         Log.i(TAG, "config changed -> recenter x=${lp.x} y=${lp.y} side=${side}px")
     }
 
     override fun onDestroy() {
+        removeBall()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }
             receiverRegistered = false
@@ -147,6 +204,8 @@ class OverlayService : Service() {
         }
         overlayView = null
         layoutParams = null
+        positionAdjusting = false
+        adjustDragging = false
         if (inForeground) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             inForeground = false
@@ -166,7 +225,7 @@ class OverlayService : Service() {
      * 应用新内容（M1-04 实时更新入口）：
      * - 窗口已存在且边长不变 → 只 `invalidate()`（不触碰 WindowManager）；
      * - 窗口已存在且边长变化 → 同步 LayoutParams 尺寸、保持中心重算位置后一次 `updateViewLayout`；
-     * - 窗口尚未添加 → 创建 View 与窗口参数并 `addView`。
+     * - 窗口尚未添加 → 创建 View 与窗口参数并 `addView`（随后按配置显示悬浮小窗）。
      */
     internal fun applyContent(content: OverlayContent) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -181,10 +240,11 @@ class OverlayService : Service() {
             return
         }
         val lp = layoutParams ?: return
-        val sizeChanged = view.setContent(content)
-        val side = view.requiredSidePx()
+        view.setContent(content)
+        ballView?.setContent(content)
+        val side = windowSideFor(view)
         val path: String
-        if (sizeChanged && (lp.width != side || lp.height != side)) {
+        if (lp.width != side || lp.height != side) {
             lp.width = side
             lp.height = side
             positionWindow(lp, side)
@@ -208,6 +268,10 @@ class OverlayService : Service() {
                 windowX = lp.x,
                 windowY = lp.y,
                 windowSidePx = side,
+                positionAdjusting = positionAdjusting,
+                offsetXRatio = offsetXRatio,
+                offsetYRatio = offsetYRatio,
+                offsetCommitSeq = offsetCommitSeq,
             )
         }
         Log.i(
@@ -220,18 +284,20 @@ class OverlayService : Service() {
     private fun showOverlay(content: OverlayContent, startNs: Long) {
         val view = CrosshairOverlayView(this).apply {
             paused = screenPaused
+            adjusting = positionAdjusting
+            onAdjustTouch = ::onAdjustTouch
             onDrawLatency = { ms ->
                 OverlayRuntime.update { it.copy(lastDrawMs = ms) }
                 Log.i(TAG, "draw after update: ${formatMs(ms)}ms")
             }
         }
         view.setContent(content)
-        val side = view.requiredSidePx()
+        val side = windowSideFor(view)
         val lp = WindowManager.LayoutParams(
             side,
             side,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WINDOW_FLAGS,
+            if (positionAdjusting) WINDOW_FLAGS_TOUCHABLE else WINDOW_FLAGS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -273,16 +339,33 @@ class OverlayService : Service() {
                 windowX = lp.x,
                 windowY = lp.y,
                 windowSidePx = side,
+                positionAdjusting = positionAdjusting,
+                offsetXRatio = offsetXRatio,
+                offsetYRatio = offsetYRatio,
+                offsetCommitSeq = offsetCommitSeq,
             )
         }
-        Log.i(TAG, "overlay shown side=${side}px x=${lp.x} y=${lp.y}")
+        Log.i(TAG, "overlay shown side=${side}px x=${lp.x} y=${lp.y} adjust=$positionAdjusting")
+        if (ballConfig.visible) showBall()
     }
 
-    /** 按当前显示区域 / 安全区 / 偏移比例重算窗口左上角（M1-02）。 */
+    /** 准星窗口当前所需边长：位置调整模式（M1-05）下至少 48dp 触控区，其余情况等于内容边距。 */
+    private fun windowSideFor(view: CrosshairOverlayView): Int {
+        val contentSide = view.requiredSidePx()
+        if (!positionAdjusting) return contentSide
+        val minSide = ceil(TOUCH_TARGET_MIN_DP * resources.displayMetrics.density).toInt()
+        return max(contentSide, minSide)
+    }
+
+    /** 按当前偏移比例与显示区域 / 安全区重算窗口左上角（M1-02 / M1-05）。 */
     private fun positionWindow(lp: WindowManager.LayoutParams, side: Int) {
+        positionWindow(lp, side, currentArea(), currentSafeInsets())
+    }
+
+    private fun positionWindow(lp: WindowManager.LayoutParams, side: Int, area: OverlayWindowLayout.Area, insets: OverlayWindowLayout.Insets) {
         val point = OverlayWindowLayout.position(
-            area = currentArea(),
-            insets = currentSafeInsets(),
+            area = area,
+            insets = insets,
             windowSidePx = side,
             offsetXRatio = offsetXRatio,
             offsetYRatio = offsetYRatio,
@@ -315,6 +398,417 @@ class OverlayService : Service() {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // M1-05 位置调整
+    // ---------------------------------------------------------------------------------------------
+
+    /** 进入 / 退出位置调整模式：临时可触摸（至少 48dp 触控区，中心不变），退出后立即恢复不可触摸。 */
+    internal fun setPositionAdjustMode(enabled: Boolean) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setPositionAdjustMode(enabled) }
+            return
+        }
+        if (positionAdjusting == enabled) return
+        positionAdjusting = enabled
+        adjustDragging = false
+        val view = overlayView
+        val lp = layoutParams
+        if (view == null || lp == null) {
+            OverlayRuntime.update { it.copy(positionAdjusting = enabled) }
+            Log.i(TAG, "position adjust ${if (enabled) "ON" else "OFF"} (no window)")
+            return
+        }
+        view.adjusting = enabled
+        val area = currentArea()
+        val insets = currentSafeInsets()
+        val centerX = lp.x + lp.width / 2f
+        val centerY = lp.y + lp.height / 2f
+        val side = windowSideFor(view)
+        lp.width = side
+        lp.height = side
+        lp.flags = if (enabled) WINDOW_FLAGS_TOUCHABLE else WINDOW_FLAGS
+        val point = OverlayWindowLayout.positionForCenter(area, insets, side, centerX, centerY)
+        lp.x = point.x
+        lp.y = point.y
+        windowManager.updateViewLayout(view, lp)
+        view.invalidate()
+        OverlayRuntime.update {
+            it.copy(
+                positionAdjusting = enabled,
+                windowX = lp.x,
+                windowY = lp.y,
+                windowSidePx = side,
+                offsetXRatio = offsetXRatio,
+                offsetYRatio = offsetYRatio,
+            )
+        }
+        Log.i(
+            TAG,
+            "position adjust ${if (enabled) "ON" else "OFF"} side=${side}px window=[${lp.x},${lp.y}] touchable=$enabled",
+        )
+    }
+
+    /** 归中：偏移比例清零并提交（M1-05「归中」按钮）。 */
+    internal fun recenter() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { recenter() }
+            return
+        }
+        val view = overlayView ?: return
+        val lp = layoutParams ?: return
+        offsetXRatio = 0f
+        offsetYRatio = 0f
+        positionWindow(lp, lp.width)
+        windowManager.updateViewLayout(view, lp)
+        offsetCommitSeq++
+        OverlayRuntime.update {
+            it.copy(
+                windowX = lp.x,
+                windowY = lp.y,
+                windowSidePx = lp.width,
+                offsetXRatio = 0f,
+                offsetYRatio = 0f,
+                offsetCommitSeq = offsetCommitSeq,
+            )
+        }
+        Log.i(TAG, "recenter -> window=[${lp.x},${lp.y},${lp.width}] commit=$offsetCommitSeq")
+    }
+
+    private fun onAdjustTouch(action: Int, rawX: Float, rawY: Float) {
+        if (!positionAdjusting) return
+        val view = overlayView ?: return
+        val lp = layoutParams ?: return
+        when (action) {
+            MotionEvent.ACTION_DOWN -> {
+                adjustDragging = true
+                adjustMoveLogged = false
+                adjustGrabDx = rawX - (lp.x + lp.width / 2f)
+                adjustGrabDy = rawY - (lp.y + lp.height / 2f)
+                Log.i(
+                    TAG,
+                    "adjust down raw=[${rawX.roundToInt()},${rawY.roundToInt()}] side=${lp.width}px",
+                )
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!adjustDragging) return
+                val area = currentArea()
+                val insets = currentSafeInsets()
+                val point = OverlayWindowLayout.positionForCenter(
+                    area, insets, lp.width, rawX - adjustGrabDx, rawY - adjustGrabDy,
+                )
+                lp.x = point.x
+                lp.y = point.y
+                val shortest = min(area.width, area.height).coerceAtLeast(1)
+                offsetXRatio = (point.x + lp.width / 2f - (area.left + area.right) / 2f) / shortest
+                offsetYRatio = (point.y + lp.height / 2f - (area.top + area.bottom) / 2f) / shortest
+                windowManager.updateViewLayout(view, lp)
+                if (!adjustMoveLogged) {
+                    adjustMoveLogged = true
+                    Log.i(
+                        TAG,
+                        "adjust drag path=$PATH_UPDATE_LAYOUT window=[${lp.x},${lp.y},${lp.width}] " +
+                            "offset=[${formatRatio(offsetXRatio)},${formatRatio(offsetYRatio)}]",
+                    )
+                }
+                OverlayRuntime.update {
+                    it.copy(
+                        windowX = lp.x,
+                        windowY = lp.y,
+                        windowSidePx = lp.width,
+                        offsetXRatio = offsetXRatio,
+                        offsetYRatio = offsetYRatio,
+                    )
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!adjustDragging) return
+                adjustDragging = false
+                commitPosition(lp, view)
+            }
+        }
+    }
+
+    /** 松手提交：窗口中心偏移量化到 1dp 再换算比例，按量化后的比例重置窗口位置并推进提交序号。 */
+    private fun commitPosition(lp: WindowManager.LayoutParams, view: CrosshairOverlayView) {
+        val area = currentArea()
+        val insets = currentSafeInsets()
+        val density = resources.displayMetrics.density
+        val ratios = OverlayWindowLayout.ratiosForCenter(
+            area, density, lp.x + lp.width / 2f, lp.y + lp.height / 2f,
+        )
+        offsetXRatio = ratios.x
+        offsetYRatio = ratios.y
+        val point = OverlayWindowLayout.position(area, insets, lp.width, offsetXRatio, offsetYRatio)
+        lp.x = point.x
+        lp.y = point.y
+        windowManager.updateViewLayout(view, lp)
+        offsetCommitSeq++
+        OverlayRuntime.update {
+            it.copy(
+                windowX = lp.x,
+                windowY = lp.y,
+                windowSidePx = lp.width,
+                offsetXRatio = offsetXRatio,
+                offsetYRatio = offsetYRatio,
+                offsetCommitSeq = offsetCommitSeq,
+            )
+        }
+        Log.i(
+            TAG,
+            "adjust commit -> offset=[${formatRatio(offsetXRatio)},${formatRatio(offsetYRatio)}] " +
+                "window=[${lp.x},${lp.y},${lp.width}] commit=$offsetCommitSeq",
+        )
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // M2-01 悬浮小窗
+    // ---------------------------------------------------------------------------------------------
+
+    internal fun setBallVisible(visible: Boolean) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setBallVisible(visible) }
+            return
+        }
+        if (ballConfig.visible == visible) {
+            publishBallStatus()
+            return
+        }
+        ballConfig = ballConfig.copy(visible = visible)
+        if (!visible) {
+            removeBall()
+            publishBallStatus()
+            Log.i(TAG, "ball hidden")
+            return
+        }
+        if (overlayView != null) showBall() else publishBallStatus()
+    }
+
+    internal fun setBallSize(size: BallSize) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setBallSize(size) }
+            return
+        }
+        if (ballConfig.size == size) return
+        ballConfig = ballConfig.copy(size = size)
+        refreshBallWindow(reposition = true)
+        Log.i(TAG, "ball size=${size.name} (${size.sizeDp}dp)")
+    }
+
+    internal fun setBallLocked(locked: Boolean) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setBallLocked(locked) }
+            return
+        }
+        if (ballConfig.locked == locked) return
+        ballConfig = ballConfig.copy(locked = locked)
+        refreshBallWindow(reposition = false)
+        Log.i(TAG, "ball locked=$locked")
+    }
+
+    internal fun setBallPosition(xRatio: Float, yRatio: Float) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setBallPosition(xRatio, yRatio) }
+            return
+        }
+        ballConfig = ballConfig.copy(xRatio = xRatio, yRatio = yRatio)
+        refreshBallWindow(reposition = true)
+    }
+
+    private fun ballSidePx(): Int =
+        ceil(ballConfig.size.sizeDp * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+
+    private fun refreshBallWindow(reposition: Boolean) {
+        val view = ballView
+        val lp = ballLayoutParams
+        if (view == null || lp == null) {
+            publishBallStatus()
+            return
+        }
+        val side = ballSidePx()
+        val sizeChanged = lp.width != side || lp.height != side
+        view.sizeSpec = ballConfig.size
+        view.locked = ballConfig.locked
+        if (sizeChanged || reposition) {
+            lp.width = side
+            lp.height = side
+            val point = OverlayWindowLayout.ballPosition(
+                currentArea(), currentSafeInsets(), side, ballConfig.xRatio, ballConfig.yRatio,
+            )
+            lp.x = point.x
+            lp.y = point.y
+            windowManager.updateViewLayout(view, lp)
+        }
+        view.invalidate()
+        publishBallStatus()
+    }
+
+    private fun showBall() {
+        if (ballView != null) return
+        val view = FloatingBallView(this).apply {
+            sizeSpec = ballConfig.size
+            locked = ballConfig.locked
+            onTouch = ::onBallTouch
+            onDimChanged = { dimmed ->
+                ballDimmed = dimmed
+                OverlayRuntime.update { it.copy(ballDimmed = dimmed) }
+                Log.i(
+                    TAG,
+                    if (dimmed) "ball idle 3s -> dimmed alpha=${FloatingBallView.DIM_ALPHA}"
+                    else "ball touched -> awake alpha=1.0",
+                )
+            }
+            lastContent?.let { setContent(it) }
+            setPaused(screenPaused)
+        }
+        val side = ballSidePx()
+        val lp = WindowManager.LayoutParams(
+            side,
+            side,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            BALL_WINDOW_FLAGS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            alpha = 1f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        val point = OverlayWindowLayout.ballPosition(
+            currentArea(), currentSafeInsets(), side, ballConfig.xRatio, ballConfig.yRatio,
+        )
+        lp.x = point.x
+        lp.y = point.y
+        try {
+            windowManager.addView(view, lp)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "ball addView failed", e)
+            OverlayRuntime.update { it.copy(lastError = "悬浮小窗添加失败：请检查「显示在其他应用上层」权限") }
+            return
+        }
+        ballView = view
+        ballLayoutParams = lp
+        ballDragging = false
+        ballDimmed = false
+        ballSnapEdge = null
+        view.visibility = if (screenPaused) View.INVISIBLE else View.VISIBLE
+        if (!screenPaused) view.scheduleIdleDim()
+        publishBallStatus()
+        Log.i(
+            TAG,
+            "ball shown side=${side}px x=${lp.x} y=${lp.y} size=${ballConfig.size} locked=${ballConfig.locked}",
+        )
+    }
+
+    private fun removeBall() {
+        ballView?.let { view ->
+            view.cancelIdleDim()
+            runCatching { windowManager.removeViewImmediate(view) }
+                .onFailure { Log.w(TAG, "ball removeView failed", it) }
+        }
+        ballView = null
+        ballLayoutParams = null
+        ballDragging = false
+        ballDimmed = false
+        ballSnapEdge = null
+    }
+
+    private fun publishBallStatus() {
+        val view = ballView
+        val lp = ballLayoutParams
+        OverlayRuntime.update {
+            it.copy(
+                ballVisible = view != null,
+                ballX = lp?.x ?: 0,
+                ballY = lp?.y ?: 0,
+                ballSidePx = lp?.width ?: 0,
+                ballDimmed = ballDimmed,
+                ballLocked = ballConfig.locked,
+                ballDragging = ballDragging,
+                ballSnapEdge = ballSnapEdge,
+                ballXRatio = ballConfig.xRatio,
+                ballYRatio = ballConfig.yRatio,
+                ballCommitSeq = ballCommitSeq,
+            )
+        }
+    }
+
+    private fun onBallTouch(action: Int, rawX: Float, rawY: Float) {
+        val view = ballView ?: return
+        val lp = ballLayoutParams ?: return
+        when (action) {
+            MotionEvent.ACTION_DOWN -> {
+                if (ballConfig.locked) {
+                    Log.i(TAG, "ball touch locked -> drag ignored")
+                    return
+                }
+                ballDragging = true
+                ballMoveLogged = false
+                ballGrabDx = rawX - (lp.x + lp.width / 2f)
+                ballGrabDy = rawY - (lp.y + lp.height / 2f)
+                OverlayRuntime.update { it.copy(ballDragging = true) }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!ballDragging) return
+                val area = currentArea()
+                val insets = currentSafeInsets()
+                val point = OverlayWindowLayout.positionForCenter(
+                    area, insets, lp.width, rawX - ballGrabDx, rawY - ballGrabDy,
+                )
+                lp.x = point.x
+                lp.y = point.y
+                windowManager.updateViewLayout(view, lp)
+                val shortest = min(area.width, area.height).coerceAtLeast(1)
+                val rx = (point.x + lp.width / 2f - (area.left + area.right) / 2f) / shortest
+                val ry = (point.y + lp.height / 2f - (area.top + area.bottom) / 2f) / shortest
+                if (!ballMoveLogged) {
+                    ballMoveLogged = true
+                    Log.i(TAG, "ball drag path=$PATH_UPDATE_LAYOUT window=[${lp.x},${lp.y},${lp.width}]")
+                }
+                OverlayRuntime.update {
+                    it.copy(
+                        ballX = lp.x,
+                        ballY = lp.y,
+                        ballSidePx = lp.width,
+                        ballXRatio = rx,
+                        ballYRatio = ry,
+                        ballDragging = true,
+                    )
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!ballDragging) return
+                ballDragging = false
+                snapBallAfterDrag(view, lp)
+            }
+        }
+    }
+
+    /** 小窗松手：吸附最近的安全区边缘，按 1dp 量化比例记忆并推进提交序号。 */
+    private fun snapBallAfterDrag(view: FloatingBallView, lp: WindowManager.LayoutParams) {
+        val area = currentArea()
+        val insets = currentSafeInsets()
+        val density = resources.displayMetrics.density
+        val snap = OverlayWindowLayout.snapBall(
+            area, insets, lp.width, lp.x + lp.width / 2f, lp.y + lp.height / 2f,
+        )
+        val ratios = OverlayWindowLayout.ratiosForCenter(area, density, snap.centerX, snap.centerY)
+        ballConfig = ballConfig.copy(xRatio = ratios.x, yRatio = ratios.y)
+        val point = OverlayWindowLayout.ballPosition(area, insets, lp.width, ratios.x, ratios.y)
+        lp.x = point.x
+        lp.y = point.y
+        windowManager.updateViewLayout(view, lp)
+        ballSnapEdge = snap.edge.name
+        ballCommitSeq++
+        publishBallStatus()
+        view.scheduleIdleDim()
+        Log.i(
+            TAG,
+            "ball snap edge=${snap.edge} window=[${lp.x},${lp.y},${lp.width}] " +
+                "ratios=[${formatRatio(ratios.x)},${formatRatio(ratios.y)}] commit=$ballCommitSeq",
+        )
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // 灭屏暂停 / 亮屏恢复（不持有 WakeLock）
     // ---------------------------------------------------------------------------------------------
 
@@ -322,10 +816,16 @@ class OverlayService : Service() {
         if (screenPaused == paused) return
         screenPaused = paused
         val view = overlayView
-        view?.paused = paused
         if (view != null) {
+            view.paused = paused
             view.visibility = if (paused) View.INVISIBLE else View.VISIBLE
             if (!paused) view.invalidate()
+        }
+        val ball = ballView
+        if (ball != null) {
+            ball.setPaused(paused)
+            ball.visibility = if (paused) View.INVISIBLE else View.VISIBLE
+            if (!paused) ball.invalidate()
         }
         OverlayRuntime.update { it.copy(paused = paused) }
         Log.i(TAG, if (paused) "paused (screen off)" else "resumed (screen on)")
@@ -391,9 +891,22 @@ class OverlayService : Service() {
         const val PATH_INVALIDATE = "invalidate"
         const val PATH_UPDATE_LAYOUT = "updateViewLayout"
 
-        /** M1-02：TYPE_APPLICATION_OVERLAY 必需的 4 个 flag（PoC-1 验证：触控穿透、不抢焦点、全屏坐标、硬件加速）。 */
+        /** 位置调整模式的触控区最小边长（dp）：满足可点击区域 ≥ 48dp 的无障碍要求（M1-05）。 */
+        private const val TOUCH_TARGET_MIN_DP = 48f
+
+        /** M1-02：TYPE_APPLICATION_OVERLAY 默认 4 个 flag（PoC-1 验证：触控穿透、不抢焦点、全屏坐标、硬件加速）。 */
         private const val WINDOW_FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+
+        /** M1-05：位置调整模式下临时去掉 FLAG_NOT_TOUCHABLE；其余 flag 与 [WINDOW_FLAGS] 一致。 */
+        private const val WINDOW_FLAGS_TOUCHABLE = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+
+        /** M2-01：悬浮小窗可触摸、不抢焦点、全屏坐标、硬件加速。 */
+        private const val BALL_WINDOW_FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
 
@@ -409,6 +922,11 @@ class OverlayService : Service() {
         private const val EXTRA_ANIMATION = "animation"
         private const val EXTRA_OFFSET_X = "offset_x_ratio"
         private const val EXTRA_OFFSET_Y = "offset_y_ratio"
+        private const val EXTRA_BALL_VISIBLE = "ball_visible"
+        private const val EXTRA_BALL_SIZE = "ball_size"
+        private const val EXTRA_BALL_LOCKED = "ball_locked"
+        private const val EXTRA_BALL_X = "ball_x_ratio"
+        private const val EXTRA_BALL_Y = "ball_y_ratio"
 
         /** 当前运行中的服务实例（同进程）；未运行时为 null。 */
         @Volatile
@@ -417,12 +935,13 @@ class OverlayService : Service() {
 
         private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
-        /** 构造启动 Intent：首帧所需的全部形状与参数通过 extra 传入（服务被杀后由系统重建时不依赖 App 存活）。 */
+        /** 构造启动 Intent：首帧所需的全部形状、参数、偏移与小窗配置通过 extra 传入（服务被杀后由系统重建时不依赖 App 存活）。 */
         fun startIntent(
             context: Context,
             content: OverlayContent,
             offsetXRatio: Float,
             offsetYRatio: Float,
+            ball: BallConfig = BallConfig(),
         ): Intent {
             val p = content.params
             return Intent(context, OverlayService::class.java)
@@ -439,6 +958,11 @@ class OverlayService : Service() {
                 .putExtra(EXTRA_ANIMATION, p.animation.name)
                 .putExtra(EXTRA_OFFSET_X, offsetXRatio)
                 .putExtra(EXTRA_OFFSET_Y, offsetYRatio)
+                .putExtra(EXTRA_BALL_VISIBLE, ball.visible)
+                .putExtra(EXTRA_BALL_SIZE, ball.size.name)
+                .putExtra(EXTRA_BALL_LOCKED, ball.locked)
+                .putExtra(EXTRA_BALL_X, ball.xRatio)
+                .putExtra(EXTRA_BALL_Y, ball.yRatio)
         }
 
         private fun Intent.toContent(): OverlayContent? {
@@ -460,8 +984,21 @@ class OverlayService : Service() {
             return OverlayContent(shape, params)
         }
 
+        private fun Intent.toBallConfig(): BallConfig {
+            val d = BallConfig()
+            return BallConfig(
+                visible = getBooleanExtra(EXTRA_BALL_VISIBLE, d.visible),
+                size = BallSize.fromNameOrNull(getStringExtra(EXTRA_BALL_SIZE)) ?: d.size,
+                locked = getBooleanExtra(EXTRA_BALL_LOCKED, d.locked),
+                xRatio = getFloatExtra(EXTRA_BALL_X, d.xRatio),
+                yRatio = getFloatExtra(EXTRA_BALL_Y, d.yRatio),
+            )
+        }
+
         private fun elapsedMs(startNs: Long): Float = (System.nanoTime() - startNs) / 1_000_000f
 
         private fun formatMs(ms: Float): String = String.format(Locale.US, "%.2f", ms)
+
+        private fun formatRatio(value: Float): String = String.format(Locale.US, "%.4f", value)
     }
 }

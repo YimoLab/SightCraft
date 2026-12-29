@@ -1,5 +1,6 @@
 package com.sightcraft.core.overlay
 
+import com.sightcraft.core.model.OverlayState
 import com.sightcraft.core.model.ReticleParams
 import com.sightcraft.core.model.ReticleShape
 import org.junit.Assert.assertEquals
@@ -199,5 +200,156 @@ class OverlayWindowLayoutTest {
         val p = OverlayWindowLayout.position(area, noInsets, windowSidePx = 400, offsetXRatio = 0f, offsetYRatio = 0f)
         assertEquals(150f, centerX(p, 400), 0.5f)
         assertEquals(-50, p.x)
+    }
+
+    // ---- M1-05 位置调整 ----
+
+    @Test
+    fun `positionForCenter keeps center when adjust mode enlarges window`() {
+        val insets = OverlayWindowLayout.Insets(0, 110, 0, 63)
+        val before = OverlayWindowLayout.positionForCenter(portrait, insets, 66, 700f, 1200f)
+        val after = OverlayWindowLayout.positionForCenter(portrait, insets, 144, 700f, 1200f)
+        assertEquals(700f, centerX(before, 66), 0.5f)
+        assertEquals(1200f, centerY(before, 66), 0.5f)
+        assertEquals(700f, centerX(after, 144), 0.5f)
+        assertEquals(1200f, centerY(after, 144), 0.5f)
+    }
+
+    @Test
+    fun `positionForCenter clamps desired center into safe area`() {
+        val insets = OverlayWindowLayout.Insets(0, 110, 0, 63)
+        val p = OverlayWindowLayout.positionForCenter(portrait, insets, 144, -500f, 99999f)
+        assertEquals(72f, centerX(p, 144), 0.5f)
+        assertEquals(2712 - 63 - 72f, centerY(p, 144), 0.5f)
+    }
+
+    @Test
+    fun `ratiosForCenter quantizes offset to whole dp and round trips`() {
+        val density = 3f
+        // 偏移 100px = 33.33dp → 量化到 33dp = 99px
+        val ratios = OverlayWindowLayout.ratiosForCenter(portrait, density, 610f + 100f, 1356f - 100f)
+        assertEquals(99f / 1220f, ratios.x, 1e-6f)
+        assertEquals(-99f / 1220f, ratios.y, 1e-6f)
+        val restored = OverlayWindowLayout.position(portrait, noInsets, 66, ratios.x, ratios.y)
+        assertEquals(610f + 99f, centerX(restored, 66), 0.5f)
+        assertEquals(1356f - 99f, centerY(restored, 66), 0.5f)
+    }
+
+    @Test
+    fun `ratiosForCenter exact dp offset restores identical center`() {
+        val density = 3f
+        val targetX = 610f + 41f * density // 41dp
+        val targetY = 1356f - 17f * density
+        val ratios = OverlayWindowLayout.ratiosForCenter(portrait, density, targetX, targetY)
+        val restored = OverlayWindowLayout.position(portrait, noInsets, 144, ratios.x, ratios.y)
+        assertEquals(targetX, centerX(restored, 144), 0.5f)
+        assertEquals(targetY, centerY(restored, 144), 0.5f)
+    }
+
+    @Test
+    fun `ratiosForCenter zero offset stays zero`() {
+        val ratios = OverlayWindowLayout.ratiosForCenter(portrait, 2.75f, 610f, 1356f)
+        assertEquals(0f, ratios.x, 0f)
+        assertEquals(0f, ratios.y, 0f)
+    }
+
+    // ---- M2-01 悬浮小窗 ----
+
+    @Test
+    fun `ball default ratios land near top right inside safe area`() {
+        val insets = OverlayWindowLayout.Insets(0, 110, 0, 63)
+        val side = 180
+        val p = OverlayWindowLayout.ballPosition(
+            portrait, insets, side, OverlayState.DEFAULT_BALL_X, OverlayState.DEFAULT_BALL_Y,
+        )
+        assertEquals(110, p.y) // 夹到状态栏下方
+        assertTrue(p.x > portrait.width / 2)
+        assertTrue(p.x + side <= portrait.width)
+        assertEquals(0.38f * 1220f + 610f, centerX(p, side), 1f)
+    }
+
+    @Test
+    fun `ballPosition keeps ball on screen for extreme ratios and all sizes in both orientations`() {
+        val insets = OverlayWindowLayout.Insets(0, 110, 0, 63)
+        for (area in listOf(portrait, landscape, OverlayWindowLayout.Area(0, 0, 720, 1600))) {
+            for (side in listOf(144, 180, 216)) {
+                for (rx in listOf(-5f, -0.6f, 0f, 0.4f, 0.6f, 5f)) {
+                    for (ry in listOf(-5f, -0.9f, 0f, 0.9f, 5f)) {
+                        val p = OverlayWindowLayout.ballPosition(area, insets, side, rx, ry)
+                        assertTrue("x=$p", p.x >= area.left && p.x + side <= area.right)
+                        assertTrue("y=$p", p.y >= area.top && p.y + side <= area.bottom)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `snapBall sticks to nearest edge`() {
+        val side = 180
+        val insets = OverlayWindowLayout.Insets(0, 110, 0, 63)
+        val right = OverlayWindowLayout.snapBall(portrait, insets, side, 1000f, 1300f)
+        assertEquals(OverlayWindowLayout.SnapEdge.RIGHT, right.edge)
+        assertEquals(1220f - side / 2f, right.centerX, 0.01f)
+        assertEquals(1300f, right.centerY, 0.01f)
+        assertEquals(1220 - side, OverlayWindowLayout.positionForCenter(portrait, insets, side, right.centerX, right.centerY).x)
+
+        val left = OverlayWindowLayout.snapBall(portrait, insets, side, 200f, 800f)
+        assertEquals(OverlayWindowLayout.SnapEdge.LEFT, left.edge)
+        assertEquals(side / 2f, left.centerX, 0.01f)
+
+        val top = OverlayWindowLayout.snapBall(portrait, insets, side, 600f, 300f)
+        assertEquals(OverlayWindowLayout.SnapEdge.TOP, top.edge)
+        assertEquals(110f + side / 2f, top.centerY, 0.01f)
+
+        val bottom = OverlayWindowLayout.snapBall(portrait, insets, side, 600f, 2500f)
+        assertEquals(OverlayWindowLayout.SnapEdge.BOTTOM, bottom.edge)
+        assertEquals(2712f - 63f - side / 2f, bottom.centerY, 0.01f)
+    }
+
+    @Test
+    fun `snapBall clamps offset axis into safe area`() {
+        val side = 180
+        val insets = OverlayWindowLayout.Insets(0, 110, 0, 63)
+        val snap = OverlayWindowLayout.snapBall(portrait, insets, side, 99999f, -99999f)
+        // 右边缘（与顶部同距时按 LEFT→RIGHT→TOP→BOTTOM 取先者）；纵向被夹到安全区顶部
+        assertEquals(OverlayWindowLayout.SnapEdge.RIGHT, snap.edge)
+        assertEquals(1220f - side / 2f, snap.centerX, 0.01f)
+        assertEquals(110f + side / 2f, snap.centerY, 0.01f)
+    }
+
+    @Test
+    fun `snapBall distances are measured to safe area edges`() {
+        val side = 180
+        val insets = OverlayWindowLayout.Insets(left = 40, top = 100, right = 100, bottom = 80)
+        // 靠近右侧安全边界（1220-100）而非显示边界（1220）
+        val snap = OverlayWindowLayout.snapBall(portrait, insets, side, 1040f, 1356f)
+        assertEquals(OverlayWindowLayout.SnapEdge.RIGHT, snap.edge)
+        assertEquals(1220f - 100f - side / 2f, snap.centerX, 0.01f)
+    }
+
+    @Test
+    fun `snapped ball ratio round trips within one dp`() {
+        val side = 180
+        val density = 3f
+        val insets = OverlayWindowLayout.Insets(0, 110, 0, 63)
+        val snap = OverlayWindowLayout.snapBall(portrait, insets, side, 1000f, 1300f)
+        val ratios = OverlayWindowLayout.ratiosForCenter(portrait, density, snap.centerX, snap.centerY)
+        val restored = OverlayWindowLayout.ballPosition(portrait, insets, side, ratios.x, ratios.y)
+        assertEquals(snap.centerX, centerX(restored, side), density + 0.5f) // ≤ 1dp
+        assertEquals(snap.centerY, centerY(restored, side), density + 0.5f)
+    }
+
+    @Test
+    fun `ball stays on screen after rotation with remembered ratio`() {
+        val side = 180
+        val density = 3f
+        val insets = OverlayWindowLayout.Insets(0, 110, 0, 63)
+        val snap = OverlayWindowLayout.snapBall(portrait, insets, side, 1000f, 2600f)
+        assertEquals(OverlayWindowLayout.SnapEdge.BOTTOM, snap.edge)
+        val ratios = OverlayWindowLayout.ratiosForCenter(portrait, density, snap.centerX, snap.centerY)
+        val p = OverlayWindowLayout.ballPosition(landscape, noInsets, side, ratios.x, ratios.y)
+        assertTrue(p.x >= 0 && p.x + side <= landscape.width)
+        assertTrue(p.y >= 0 && p.y + side <= landscape.height)
     }
 }

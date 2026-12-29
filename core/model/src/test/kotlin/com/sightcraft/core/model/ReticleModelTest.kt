@@ -93,8 +93,28 @@ class ReticleModelTest {
         assertNull(state.activePresetId)
         assertEquals(0f, state.offsetXRatio, 0f)
         assertEquals(0f, state.offsetYRatio, 0f)
-        assertEquals(0f, state.ballX, 0f)
-        assertEquals(0f, state.ballY, 0f)
+        assertEquals(OverlayState.DEFAULT_BALL_X, state.ballX, 0f)
+        assertEquals(OverlayState.DEFAULT_BALL_Y, state.ballY, 0f)
         assertTrue(state.ballVisible)
+    }
+
+    @Test
+    fun `settings include ball size and lock defaults`() {
+        val settings = AppSettings()
+        assertEquals(BallSize.MEDIUM, settings.ballSize)
+        assertFalse(settings.ballLocked)
+    }
+
+    @Test
+    fun `ball sizes follow D10 design tokens and serial names`() {
+        assertEquals(listOf(48, 60, 72), BallSize.entries.map { it.sizeDp })
+        assertEquals(listOf(15, 19, 22), BallSize.entries.map { it.cornerRadiusDp })
+        assertEquals(listOf(23, 30, 38), BallSize.entries.map { it.iconSizeDp })
+        assertEquals(BallSize.MEDIUM, BallSize.DEFAULT)
+        assertEquals("\"small\"", json.encodeToString(BallSize.SMALL))
+        assertEquals("\"medium\"", json.encodeToString(BallSize.MEDIUM))
+        assertEquals("\"large\"", json.encodeToString(BallSize.LARGE))
+        assertEquals(BallSize.LARGE, BallSize.fromNameOrNull("LARGE"))
+        assertNull(BallSize.fromNameOrNull("huge"))
     }
 }

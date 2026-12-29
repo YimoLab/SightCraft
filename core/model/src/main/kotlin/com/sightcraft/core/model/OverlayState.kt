@@ -9,8 +9,8 @@ import kotlinx.serialization.Serializable
  * @property activePresetId 当前生效预设的 id；null 表示尚未选择
  * @property offsetXRatio 准星相对屏幕中心的横向偏移，按「相对屏幕最短边的比例」存储（PRD 5.1.2）
  * @property offsetYRatio 准星相对屏幕中心的纵向偏移，同上
- * @property ballX 悬浮小窗位置的横向比例（按最短边，M2-01）
- * @property ballY 悬浮小窗位置的纵向比例，同上
+ * @property ballX 悬浮小窗中心相对屏幕中心的横向偏移比例（按最短边，M2-01；吸边后同样按比例记忆）
+ * @property ballY 悬浮小窗中心相对屏幕中心的纵向偏移比例，同上
  * @property ballVisible 悬浮小窗是否显示（关闭后仅保留通知栏入口，FR-02-01）
  */
 @Serializable
@@ -19,7 +19,13 @@ data class OverlayState(
     val activePresetId: String? = null,
     val offsetXRatio: Float = 0f,
     val offsetYRatio: Float = 0f,
-    val ballX: Float = 0f,
-    val ballY: Float = 0f,
+    val ballX: Float = DEFAULT_BALL_X,
+    val ballY: Float = DEFAULT_BALL_Y,
     val ballVisible: Boolean = true,
-)
+) {
+    companion object {
+        /** 小窗默认位置：右上（对应 design/quick-controls.html 初始 `right: 18px / top: 16px`）。 */
+        const val DEFAULT_BALL_X = 0.38f
+        const val DEFAULT_BALL_Y = -0.96f
+    }
+}
