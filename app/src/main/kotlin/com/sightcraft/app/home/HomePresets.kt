@@ -8,7 +8,7 @@ import com.sightcraft.core.overlay.OverlayContent
  * 首页「快捷预设」三格（PRD 附录 15.1 首装推荐参数）。
  *
  * W3 临时内置：首页开关 / 点选预设即用这里的真实形状与参数驱动悬浮准星（[com.sightcraft.core.overlay.OverlayService]）；
- * M3-01（W4）起由数据层的内置预设（[com.sightcraft.core.model.Preset] + 默认模板）接管，id 与参数保持一致。
+ * M3-02（W5，首装写入 3 套推荐 + 12 套官方模板）起由数据层的 `PresetRepository` 内置预设接管，id 与参数保持一致。
  *
  * @property id 稳定标识（写入 `OverlayState.activePresetId`）
  * @property description Hero 卡片副标题

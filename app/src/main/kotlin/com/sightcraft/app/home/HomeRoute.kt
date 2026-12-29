@@ -14,8 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sightcraft.app.AppContainer
+import com.sightcraft.app.overlay.PersistOverlayCommits
+import com.sightcraft.app.overlay.toBallConfig
 import com.sightcraft.core.data.PersistedState
 import com.sightcraft.core.designsystem.component.ScTab
+import com.sightcraft.core.overlay.BallConfig
 import kotlinx.coroutines.launch
 
 /**
@@ -23,9 +26,10 @@ import kotlinx.coroutines.launch
  *
  * - 运行态以服务真实状态为准（`status.running && status.visible`），不盲信持久化的 `OverlayState.enabled`；
  * - Hero 开关：开启前校验「显示在其他应用上层」权限（缺失时跳系统授权页并提示），开启 / 关闭同时持久化
- *   `OverlayState.enabled` 与 `activePresetId`；
+ *   `OverlayState.enabled` 与 `activePresetId`；启动时带上持久化的偏移比例与小窗配置（M2-01）；
  * - 快捷预设：选中即持久化 `activePresetId`，服务运行中时实时 `update` 到悬浮准星（M1-04）；
- * - 偏移比例取 `OverlayState.offsetXRatio / offsetYRatio`（W3 恒为 0，位置调整在 M1-05 / W4 接入）；
+ * - 位置调整 / 小窗拖动提交（M1-05 / M2-01）：服务推送提交序号 `offsetCommitSeq` / `ballCommitSeq` 时，
+ *   把量化后的偏移 / 小窗位置比例写回 `OverlayState`；
  * - 服务失败原因（`status.lastError`，如悬浮窗权限被回收）以 Toast 提示；首页一键恢复横幅在 M4-04 落地。
  */
 @Composable
@@ -41,6 +45,9 @@ fun HomeRoute(container: AppContainer, modifier: Modifier = Modifier) {
     }
     val overlayStatus by controller.status.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf(ScTab.Home) }
+
+    // 位置调整 / 小窗拖动提交落盘（M1-05 / M2-01）
+    PersistOverlayCommits(repository, overlayStatus)
 
     // 冷启动对账：服务与 App 同进程，进程重启时服务必未运行；把上次残留的 enabled=true 归位，
     // 避免持久化状态与真实开关不一致（异常退出的「一键恢复」在 M4-04 落地）。
@@ -91,6 +98,7 @@ fun HomeRoute(container: AppContainer, modifier: Modifier = Modifier) {
                         content = preset.content,
                         offsetXRatio = overlayState?.offsetXRatio ?: 0f,
                         offsetYRatio = overlayState?.offsetYRatio ?: 0f,
+                        ball = persisted?.toBallConfig() ?: BallConfig(),
                     )
                     scope.launch {
                         repository.updateOverlay { it.copy(enabled = true, activePresetId = preset.id) }
