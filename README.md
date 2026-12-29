@@ -24,6 +24,7 @@
 | `:core:overlay` | Android Library | 悬浮准星引擎：渲染器、悬浮窗、前台服务、更新管线、位置调整 | E1（W2–W4） |
 | `:feature:editor` | Android Library (Compose) | 准星编辑页 P05 | M5-03（W9） |
 | `:feature:presets` | Android Library (Compose) | 准星库 / 官方模板 P04 | M5-02（W8） |
+| `:tools:poc` | Android Application（PoC 测试包） | M0-01 PoC 实验室（`com.sightcraft.poc`）：悬浮准星、旋转重居中、specialUse 前台服务心跳、触摸穿透计数区、日志；独立包名，**不进入 `:app` 正式包与正式 Manifest** | M0-01 |
 | `build-logic` | included build | Gradle 约定插件：`sightcraft.android.application` / `sightcraft.android.library` / `sightcraft.android.feature` / `sightcraft.jvm.library` | M0-02 |
 
 依赖版本集中在 `gradle/libs.versions.toml`；SDK / JDK 口径统一在 `build-logic/.../AndroidConfig.kt`。
@@ -38,8 +39,9 @@
 
 ```bash
 ./gradlew :app:assembleDebug                              # 编译 + 打包 debug APK
+./gradlew :tools:poc:assembleDebug                        # M0-01 PoC 测试包（仅真机验证用）
 ./gradlew :core:model:test :core:data:testDebugUnitTest   # 单元测试
-./gradlew lintDebug                                       # Android Lint（abortOnError = true）
+./gradlew lintDebug                                       # Android Lint（abortOnError = true；含 :tools:poc）
 # CI 同款一条命令：
 ./gradlew :app:assembleDebug :core:model:test :core:data:testDebugUnitTest lintDebug
 ```
@@ -103,4 +105,4 @@ repository.storageNotice.collect { notice -> if (notice != null) { /* 提示用�
 |---|---|---|
 | M0-02 工程脚手架 + CI + 签名与版本号 | ✅ 完成 | 7 模块骨架 + 4 个约定插件 + 版本目录 + CI workflow + 签名 / 版本号配置。已验证：`:app:assembleDebug`（com.sightcraft.app.debug，12.2 MB）、`:app:assembleRelease`（无 keystore 时为 app-release-unsigned.apk）、`lintDebug` 全模块 0 issue |
 | M0-04 数据层 | ✅ 完成 | `:core:model` + `:core:data`；单测 23 条（模型 7、序列化 9、仓库 7），22 通过 + 1 条 Windows 本机跳过（见「本机单测注意」，Linux CI 会运行）。覆盖默认值、字段名与 PRD 8.3 对齐、未知字段兼容、损坏 / 空文件回退默认并提示 |
-| M0-01 5 项 PoC | ⏳ 待真机 | 需 Android 14+ 真机 1 台 + 华为 / 小米 / OPPO / vivo 各 1 台（当前 `adb devices` 无设备） |
+| M0-01 5 项 PoC | 🔄 进行中 | PoC 测试包 `:tools:poc` 就绪；小米机（Redmi 22081212C / HyperOS 3.0 / Android 15）已验证：触控穿透（单点）、桌面 / 应用 / 相机之上显示、旋转重居中、`specialUse` 前台服务（`types=0x40000000`）；待补：华为 / OPPO / vivo 设备、游戏内实测、折叠屏、录屏。详见 `docs/M0-01_PoC结论报告.md` |

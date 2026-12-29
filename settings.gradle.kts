@@ -37,4 +37,5 @@ include(
     ":core:overlay",
     ":feature:editor",
     ":feature:presets",
+    ":tools:poc",
 )

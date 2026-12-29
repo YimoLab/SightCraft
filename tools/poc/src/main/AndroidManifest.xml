@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        M0-01 PoC 专用测试包（com.sightcraft.poc），仅用于在真机上验证 PRD 6.3 回写版允许的能力：
+        - SYSTEM_ALERT_WINDOW：悬浮准星覆盖（PoC-1/2/3）
+        - FOREGROUND_SERVICE + FOREGROUND_SERVICE_SPECIAL_USE：Android 14+ specialUse 前台服务（PoC-4/5）
+        - POST_NOTIFICATIONS：前台服务常驻通知（Android 13+）
+        上述权限不写入 :app 正式 Manifest；正式接入在 M1-03（W3）按 PRD 6.3 回写版进行。
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:label="SightCraft PoC"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <activity
+            android:name=".PocLabActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- PoC-5：Android 14+ 前台服务类型 specialUse + 子类型说明；PoC 测试包对 adb shell 开放以便脚本驱动，正式服务（M1-03）不导出 -->
+        <service
+            android:name=".PocOverlayService"
+            android:exported="true"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating crosshair overlay for sight alignment while gaming (M0-01 PoC build)" />
+        </service>
+    </application>
+
+</manifest>
