@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        悬浮准星前台服务（M1-03）：
+        - 不对其它应用 / adb 导出（exported=false），仅由本应用 OverlayController 启动；
+        - Android 14+ 使用 specialUse 类型，并在 PROPERTY_SPECIAL_USE_FGS_SUBTYPE 写明用途（商店审核材料见 docs）；
+        - 所需权限（FOREGROUND_SERVICE / FOREGROUND_SERVICE_SPECIAL_USE / SYSTEM_ALERT_WINDOW / POST_NOTIFICATIONS）
+          由 :app 的 AndroidManifest.xml 统一声明与审计。
+    -->
+    <application>
+        <service
+            android:name="com.sightcraft.core.overlay.OverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating crosshair overlay shown above other apps for sight alignment (FR-01 / FR-02)" />
+        </service>
+    </application>
+
+</manifest>
