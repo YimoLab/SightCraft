@@ -2,8 +2,10 @@ package com.sightcraft.core.data
 
 import androidx.datastore.core.CorruptionException
 import com.sightcraft.core.model.AppSettings
+import com.sightcraft.core.model.BallSize
 import com.sightcraft.core.model.OverlayState
 import com.sightcraft.core.model.Preset
+import com.sightcraft.core.model.PresetDraft
 import com.sightcraft.core.model.ReticleAnimation
 import com.sightcraft.core.model.ReticleParams
 import com.sightcraft.core.model.ReticleShape
@@ -65,6 +67,15 @@ class SightCraftStateSerializerTest {
             doubleTapSwitch = false,
             analyticsOptIn = true,
             notificationEnabled = false,
+            ballSize = BallSize.LARGE,
+            ballLocked = true,
+        ),
+        draft = PresetDraft(
+            presetId = "p-1",
+            name = "草稿",
+            shape = ReticleShape.CROSS,
+            params = ReticleParams(size = 32, thickness = 4),
+            updatedAt = 1_700_000_001_000L,
         ),
     )
 
@@ -83,10 +94,20 @@ class SightCraftStateSerializerTest {
             "\"color\"", "\"size\"", "\"thickness\"", "\"outline\"", "\"outlineColor\"", "\"gap\"", "\"alpha\"", "\"rotation\"", "\"animation\"",
             "\"enabled\"", "\"activePresetId\"", "\"offsetXRatio\"", "\"offsetYRatio\"", "\"ballX\"", "\"ballY\"", "\"ballVisible\"",
             "\"themeMode\"", "\"hapticsEnabled\"", "\"doubleTapSwitch\"", "\"analyticsOptIn\"", "\"notificationEnabled\"",
+            "\"ballSize\"", "\"ballLocked\"", "\"draft\"", "\"presetId\"",
         )) {
             assertTrue("缺少字段 $key，实际 JSON：$text", text.contains(key))
         }
         assertTrue(text.contains("\"shape\":\"dot_ring\""))
+        assertTrue(text.contains("\"ballSize\":\"large\""))
+        assertTrue(text.contains("\"ballLocked\":true"))
+    }
+
+    @Test
+    fun `no draft encodes as null and decodes back to null`() {
+        val text = encode(PersistedState())
+        assertTrue(text.contains("\"draft\":null"))
+        assertEquals(null, decode(text).draft)
     }
 
     @Test
@@ -98,10 +119,11 @@ class SightCraftStateSerializerTest {
     fun `missing nested sections fall back to defaults`() {
         val state = decode("""{"schemaVersion":1,"overlay":{"enabled":true}}""")
         assertTrue(state.overlay.enabled)
-        assertEquals(0f, state.overlay.ballX, 0f) // 其余字段取默认值
+        assertEquals(OverlayState().ballX, state.overlay.ballX, 0f) // 其余字段取默认值
         assertTrue(state.overlay.ballVisible)
         assertEquals(AppSettings(), state.settings)
         assertEquals(emptyList<Preset>(), state.presets)
+        assertEquals(null, state.draft)
     }
 
     @Test

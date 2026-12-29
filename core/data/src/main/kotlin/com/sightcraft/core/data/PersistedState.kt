@@ -3,6 +3,7 @@ package com.sightcraft.core.data
 import com.sightcraft.core.model.AppSettings
 import com.sightcraft.core.model.OverlayState
 import com.sightcraft.core.model.Preset
+import com.sightcraft.core.model.PresetDraft
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property presets 全部预设（内置模板 + 用户预设）；首装 3 套推荐与 12 套官方模板数据在 M3-02 写入
  * @property overlay 悬浮层状态
  * @property settings 应用设置
+ * @property draft 编辑器草稿（FR-03-05 草稿自动保存；null 表示无草稿）
  */
 @Serializable
 data class PersistedState(
@@ -20,6 +22,7 @@ data class PersistedState(
     val presets: List<Preset> = emptyList(),
     val overlay: OverlayState = OverlayState(),
     val settings: AppSettings = AppSettings(),
+    val draft: PresetDraft? = null,
 ) {
     companion object {
         const val SCHEMA_VERSION = 1

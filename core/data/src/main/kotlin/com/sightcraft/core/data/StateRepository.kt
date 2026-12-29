@@ -7,6 +7,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import com.sightcraft.core.model.AppSettings
 import com.sightcraft.core.model.OverlayState
+import com.sightcraft.core.model.PresetDraft
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,6 +59,12 @@ class StateRepository internal constructor(
 
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings): PersistedState =
         update { it.copy(settings = transform(it.settings)) }
+
+    /** 读改写草稿（M3-06）；transform 返回 null 表示清除草稿。 */
+    suspend fun updateDraft(transform: (PresetDraft?) -> PresetDraft?): PersistedState =
+        update { it.copy(draft = transform(it.draft)) }
+
+    suspend fun clearDraft(): PersistedState = update { it.copy(draft = null) }
 
     companion object {
         const val STATE_FILE_NAME = "sightcraft_state.json"
