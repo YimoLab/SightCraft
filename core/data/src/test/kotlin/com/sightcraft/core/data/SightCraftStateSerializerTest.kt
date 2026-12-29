@@ -30,6 +30,7 @@ class SightCraftStateSerializerTest {
     }
 
     private fun sampleState() = PersistedState(
+        seedVersion = 1,
         presets = listOf(
             Preset(
                 id = "p-1",
@@ -89,7 +90,7 @@ class SightCraftStateSerializerTest {
     fun `written json uses PRD field names`() {
         val text = encode(sampleState())
         for (key in listOf(
-            "\"schemaVersion\"", "\"presets\"", "\"overlay\"", "\"settings\"",
+            "\"schemaVersion\"", "\"seedVersion\"", "\"presets\"", "\"overlay\"", "\"settings\"",
             "\"id\"", "\"name\"", "\"shape\"", "\"params\"", "\"isBuiltin\"", "\"createdAt\"", "\"updatedAt\"", "\"sortOrder\"",
             "\"color\"", "\"size\"", "\"thickness\"", "\"outline\"", "\"outlineColor\"", "\"gap\"", "\"alpha\"", "\"rotation\"", "\"animation\"",
             "\"enabled\"", "\"activePresetId\"", "\"offsetXRatio\"", "\"offsetYRatio\"", "\"ballX\"", "\"ballY\"", "\"ballVisible\"",
@@ -113,6 +114,13 @@ class SightCraftStateSerializerTest {
     @Test
     fun `empty object decodes to defaults`() {
         assertEquals(PersistedState(), decode("{}"))
+        assertEquals(0, decode("{}").seedVersion)
+    }
+
+    @Test
+    fun `seed version round trips and missing seed version defaults to zero`() {
+        assertEquals(1, decode(encode(sampleState())).seedVersion)
+        assertEquals(0, decode("""{"schemaVersion":1,"presets":[]}""").seedVersion)
     }
 
     @Test

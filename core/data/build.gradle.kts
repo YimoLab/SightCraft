@@ -13,6 +13,8 @@ dependencies {
 
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.serialization.json)
+    // 二维码离线生成（M3-04；PRD 8.1 指定 ZXing Core）
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
 }

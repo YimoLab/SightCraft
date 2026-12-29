@@ -21,3 +21,15 @@ enum class ReticleShape(val wireName: String) {
         fun fromWireName(value: String): ReticleShape? = entries.firstOrNull { it.wireName == value }
     }
 }
+
+/** 形状中文名（PRD 5.1.1 参数表口径），用于准星码卡片、分享卡片与参数摘要。 */
+val ReticleShape.label: String
+    get() = when (this) {
+        ReticleShape.DOT -> "点"
+        ReticleShape.CROSS -> "十字"
+        ReticleShape.RING -> "圆环"
+        ReticleShape.TEE -> "T 形"
+        ReticleShape.DOT_RING -> "点 + 环"
+        ReticleShape.CROSS_RING -> "十字 + 环"
+        ReticleShape.CORNER -> "四角点"
+    }

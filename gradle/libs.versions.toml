@@ -11,6 +11,7 @@ lifecycle = "2.10.0"
 datastore = "1.3.0"
 kotlinxSerialization = "1.13.0"
 kotlinxCoroutines = "1.11.0"
+zxing = "3.4.1"
 junit = "4.13.2"
 
 [libraries]
@@ -38,6 +39,9 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 # Kotlin 生态
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
+
+# 二维码（PRD 8.1：ZXing Core 离线生成，纯 Java 无 Android 依赖、无网络、无权限）
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 
 # 测试
 junit = { group = "junit", name = "junit", version.ref = "junit" }
