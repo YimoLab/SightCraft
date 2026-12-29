@@ -224,4 +224,18 @@ object BuiltinTemplates {
     /** 按名称查模板元数据（自定义预设沿用推荐名称时也能取到描述）。 */
     fun findByName(name: String): BuiltinTemplate? =
         (recommended + official).firstOrNull { it.name == name }
+
+    /**
+     * 按内容匹配模板说明：id（或同名）模板的形状与参数都与当前预设一致时返回其说明，否则返回 null。
+     * 用于导入覆盖 / 编辑改写预设后，避免继续展示已过期的模板文案（界面回退为「形状 · 自定义预设」）。
+     */
+    fun matchingDescription(
+        presetId: String?,
+        name: String,
+        shape: ReticleShape,
+        params: ReticleParams,
+    ): String? {
+        val candidates = listOfNotNull(find(presetId), findByName(name))
+        return candidates.firstOrNull { it.shape == shape && it.params == params }?.description
+    }
 }

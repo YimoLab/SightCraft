@@ -116,6 +116,40 @@ class BuiltinTemplatesTest {
     }
 
     @Test
+    fun `matchingDescription only trusts template metadata while content still matches`() {
+        val cross = BuiltinTemplates.find("builtin-cross")!!
+        val ring = BuiltinTemplates.find("builtin-high-contrast-ring")!!
+        // 未改写的推荐预设：按 id 取到说明
+        assertEquals(
+            "十字 · 远距离对枪",
+            BuiltinTemplates.matchingDescription("recommend-cross", "竞技十字", cross.shape, cross.params),
+        )
+        // 导入覆盖后的推荐预设（id 仍为 recommend-ring，内容已是 竞技十字）：按同名 + 内容一致取到新说明
+        assertEquals(
+            "十字 · 远距离对枪",
+            BuiltinTemplates.matchingDescription("recommend-ring", "竞技十字", cross.shape, cross.params),
+        )
+        // 内容被改写（同名但参数不一致）：不返回过期说明
+        assertNull(
+            BuiltinTemplates.matchingDescription(
+                "recommend-cross",
+                "竞技十字",
+                cross.shape,
+                cross.params.copy(size = cross.params.size + 4),
+            ),
+        )
+        // 改名且参数不一致的自定义预设：回退为 null（界面显示「形状 · 自定义预设」）
+        assertNull(
+            BuiltinTemplates.matchingDescription(
+                "recommend-ring",
+                "我的准星",
+                ring.shape,
+                ring.params.copy(thickness = 1),
+            ),
+        )
+    }
+
+    @Test
     fun `shape labels follow PRD naming`() {
         assertEquals("点", ReticleShape.DOT.label)
         assertEquals("点 + 环", ReticleShape.DOT_RING.label)
