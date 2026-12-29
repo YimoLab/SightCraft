@@ -62,7 +62,7 @@ Windows 下可用 `gradlew.bat`，或在 Git Bash 中 `./gradlew`。
 
 ## CI
 
-`.github/workflows/ci.yml`：push / PR 到 `main` 时在 `ubuntu-latest` + JDK 17 上执行 编译 + 单测 + `lintDebug`，并上传测试与 Lint 报告。仓库尚无远端，推送到 GitHub 后自动启用。
+`.github/workflows/ci.yml`：push / PR 到 `main` 时在 `ubuntu-latest` + JDK 17 上执行 编译 + 单测 + `lintDebug`，并上传测试与 Lint 报告。已接入 GitHub Actions（`YimoLab/SightCraft`，公开仓库）；注意 `gradlew` 在 git 索引中必须是可执行位（`100755`），Windows 上新增脚本文件后需 `git update-index --chmod=+x <file>`。
 
 ## 数据层用法（M0-04）
 
