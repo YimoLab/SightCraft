@@ -43,9 +43,16 @@ object Analytics {
     // ---- 事件名 / 参数常量（PRD 9.2） ----
 
     const val EVENT_PRESET_EXPORT = "preset_export"
+
+    /** M3-05 导入准星码：method = paste / scan / album，result = ok / fail。 */
+    const val EVENT_CROSSCODE_IMPORT = "crosscode_import"
+
     const val METHOD_COPY = "copy"
     const val METHOD_QR = "qr"
     const val METHOD_SHARE = "share"
+    const val METHOD_PASTE = "paste"
+    const val METHOD_SCAN = "scan"
+    const val METHOD_ALBUM = "album"
     const val PARAM_METHOD = "method"
     const val PARAM_RESULT = "result"
     const val RESULT_OK = "ok"

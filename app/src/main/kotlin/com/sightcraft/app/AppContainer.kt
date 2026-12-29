@@ -11,6 +11,7 @@ import com.sightcraft.core.data.StateRepository
 import com.sightcraft.core.overlay.OverlayController
 import com.sightcraft.core.overlay.OverlayMenuEvent
 import com.sightcraft.core.overlay.OverlayPreset
+import com.sightcraft.core.overlay.OverlayPresetFeed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,7 +32,9 @@ import kotlinx.coroutines.launch
  * 2. 小窗菜单「我的预设」列表与当前预设 → 推送给运行中的悬浮服务（M2-02）；
  * 3. 小窗菜单动作事件 → 写回 DataStore（`OverlayState.enabled / activePresetId / ballVisible`，M2-02）；
  * 4. 位置调整 / 小窗拖动提交 → 写回 `OverlayState.offsetXRatio / offsetYRatio / ballX / ballY`（M1-05 / M2-01，W5 起改为进程级，不再只在首页组合期生效）；
- * 5. 冷启动 `enabled` 对账（W3 首页逻辑，W5 起进程级，直接进入准星码 / 编辑页等非首页入口时同样生效）。
+ * 5. 冷启动 `enabled` 对账（W3 首页逻辑，W5 起进程级，直接进入准星码 / 编辑页等非首页入口时同样生效）；
+ * 6. 预设资料（我的预设 + 当前生效预设名）→ 推送给运行中的悬浮服务（M2-02 菜单 / M2-03 通知栏共用，`OverlayPresetFeed`）；
+ * 7. 操作反馈振动开关（`AppSettings.hapticsEnabled`，M2-04）→ 推送给运行中的悬浮服务。
  */
 class AppContainer(context: Context) {
 
@@ -69,7 +72,7 @@ class AppContainer(context: Context) {
         appScope.launch {
             runCatching { presetSeeder.seedIfNeeded() }
         }
-        // M2-02：小窗菜单可切换的预设（我的预设，不含只读官方模板）与当前选中项；
+        // M2-02 / M2-03：小窗菜单可切换的预设（我的预设，不含只读官方模板）、当前选中项与当前预设名（含官方模板）；
         // 同时监听服务 running 从 false → true（服务每次重建后都需要重新推送一次，服务自身不持有预设表）
         appScope.launch {
             combine(
@@ -77,16 +80,29 @@ class AppContainer(context: Context) {
                 stateRepository.state,
                 overlayController.status.map { it.running }.distinctUntilChanged(),
             ) { presets, state, running ->
+                val active = presets.firstOrNull { it.id == state.overlay.activePresetId }
                 MenuFeed(
-                    presets = presets
-                        .filter { !it.isBuiltin }
-                        .take(MAX_MENU_PRESETS)
-                        .map { OverlayPreset(id = it.id, name = it.name, content = it.toOverlayContent()) },
-                    activeId = state.overlay.activePresetId,
+                    feed = OverlayPresetFeed(
+                        presets = presets
+                            .filter { !it.isBuiltin }
+                            .take(MAX_MENU_PRESETS)
+                            .map { OverlayPreset(id = it.id, name = it.name, content = it.toOverlayContent()) },
+                        activePresetId = state.overlay.activePresetId,
+                        activePresetName = active?.name,
+                    ),
                     running = running,
                 )
             }.collect { feed ->
-                if (feed.running) overlayController.setMenuPresets(feed.presets, feed.activeId)
+                if (feed.running) overlayController.setPresetFeed(feed.feed)
+            }
+        }
+        // M2-04：操作反馈振动开关（设置可关）推送给运行中的悬浮服务；服务每次重建后同样重新推送
+        appScope.launch {
+            combine(
+                stateRepository.state.map { it.settings.hapticsEnabled }.distinctUntilChanged(),
+                overlayController.status.map { it.running }.distinctUntilChanged(),
+            ) { enabled, running -> enabled to running }.collect { (enabled, running) ->
+                if (running) overlayController.setHapticsEnabled(enabled)
             }
         }
         // M2-02：小窗菜单动作结果落盘（服务已即时生效，这里只负责持久化，重启后保持一致）
@@ -107,8 +123,7 @@ class AppContainer(context: Context) {
     }
 
     private data class MenuFeed(
-        val presets: List<OverlayPreset>,
-        val activeId: String?,
+        val feed: OverlayPresetFeed,
         val running: Boolean,
     )
 

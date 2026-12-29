@@ -139,11 +139,11 @@ fun EditorStubScreen(container: AppContainer, onBack: () -> Unit, modifier: Modi
                         color = colors.ink,
                     )
                     Spacer(Modifier.height(4.dp))
-                    val template = BuiltinTemplates.find(activeId) ?: BuiltinTemplates.findByName(preset?.name.orEmpty())
                     Text(
-                        text = template?.description
-                            ?: preset?.let { "${it.shape.label} · 自定义预设" }
-                            ?: "",
+                        text = preset?.let {
+                            BuiltinTemplates.matchingDescription(activeId, it.name, it.shape, it.params)
+                                ?: "${it.shape.label} · 自定义预设"
+                        } ?: "",
                         style = SightCraftType.caption,
                         color = colors.muted,
                     )

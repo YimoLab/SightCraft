@@ -3,19 +3,21 @@
 
     <!--
         权限红线（PRD 6.3 / 计划 1.2）：
-        - 仍不声明：存储、位置、通讯录、短信、通话记录、相机（仅扫码时按需申请，D2）、
-          QUERY_ALL_PACKAGES、无障碍、设备管理员、MediaProjection、麦克风等；
+        - 仍不声明：存储、媒体、位置、通讯录、短信、通话记录、QUERY_ALL_PACKAGES、无障碍、设备管理员、
+          MediaProjection、麦克风等；
         - W3（M1-02 / M1-03）按 PRD 6.3 回写版新增 4 项悬浮准星必需权限（均已双签口径，见 docs/W3_开发记录.md）：
           · SYSTEM_ALERT_WINDOW：显示悬浮准星（TYPE_APPLICATION_OVERLAY）
           · FOREGROUND_SERVICE：悬浮准星前台服务
           · FOREGROUND_SERVICE_SPECIAL_USE：Android 14+ specialUse 前台服务类型
           · POST_NOTIFICATIONS：展示「准星运行中」常驻通知（Android 13+ 运行时申请，M5-04 权限引导落地）
-        - 后续仅允许按 PRD 6.3 回写版继续新增：REQUEST_IGNORE_BATTERY_OPTIMIZATIONS（电池优化白名单引导，M2/M4）
-          与仅扫码时按需申请的 CAMERA（D2）。
+        - W6（M3-05 导入准星码）按 PRD 6.3 / D2 新增第 5 项权限：
+          · CAMERA：仅「扫码导入」时按需运行时申请（用户点「扫码」才请求，拒绝后仍可用粘贴 / 相册识别）；
+            不声明存储 / 媒体权限（相册走系统 Photo Picker），不引入 CameraX 等新 SDK（平台 Camera API）。
+        - 后续仅允许按 PRD 6.3 回写版继续新增：REQUEST_IGNORE_BATTERY_OPTIMIZATIONS（电池优化白名单引导，M2/M4）。
         任何新增权限或 SDK 需产品 + 研发负责人双签，并同步更新 PRD 6.3 权限表、隐私政策与 AC-10。
         服务声明（OverlayService，exported=false，foregroundServiceType=specialUse + PROPERTY_SPECIAL_USE_FGS_SUBTYPE）
         位于 :core:overlay 的 AndroidManifest.xml，由 Manifest 合并进入本包。
-        W5 新增依赖：com.google.zxing:core（PRD 8.1 指定，离线二维码生成，纯 Java 库、无新增权限）；
+        W5 新增依赖：com.google.zxing:core（PRD 8.1 指定，离线二维码生成与识别，纯 Java 库、无新增权限）；
         W5 新增组件：FileProvider（分享卡片缓存目录只读授权，无新增权限；不属于权限 / SDK 口子，仅 Manifest 组件）。
     -->
 
@@ -23,6 +25,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- M3-05 / D2：仅扫码导入时按需申请；非必需硬件特性，不限制安装 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
 
     <application
         android:name=".SightCraftApplication"

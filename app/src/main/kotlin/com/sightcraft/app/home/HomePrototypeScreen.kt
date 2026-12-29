@@ -62,10 +62,16 @@ data class HomeUiState(
     val presets: List<HomePreset> = RecommendedHomePresets,
 )
 
+/** 首页顶部提示横幅内容（W6 / M2-03：通知栏入口不可用时的恢复提示）。 */
+data class HomeNotice(
+    val title: String,
+    val detail: String,
+)
+
 /**
  * 首页内容（M0-03 原型，W2 → W3 接入真实悬浮准星控制）：按 `design/home.html` 的视觉稿用 Compose 复刻。
  *
- * - 结构：顶部品牌栏 → 当前准星 Hero（光学测试台 + 读数）→ 快捷预设 3 格 → 精选模板 2 卡 → 底部 5 Tab；
+ * - 结构：顶部品牌栏 →（可选）通知栏恢复提示横幅 → 当前准星 Hero（光学测试台 + 读数）→ 快捷预设 3 格 → 精选模板 2 卡 → 底部 5 Tab；
  * - 快捷预设三格由真实渲染器几何绘制（[ReticleCanvas] ← [com.sightcraft.core.overlay.CrosshairRenderer]），
  *   Hero 测试台与精选模板画稿是设计稿中的示意插画（[HomeArtwork] 按原 SVG 坐标复刻）；
  * - 交互由 [HomeRoute] 驱动：Hero 开关启停悬浮准星服务，点击快捷预设切换当前预设并实时作用于悬浮准星；
@@ -75,11 +81,14 @@ data class HomeUiState(
 fun HomeContent(
     state: HomeUiState,
     modifier: Modifier = Modifier,
+    notificationNotice: HomeNotice? = null,
+    onOpenNotificationSettings: () -> Unit = {},
     onToggleRunning: (Boolean) -> Unit = {},
     onSelectPreset: (Int) -> Unit = {},
     onSelectTab: (ScTab) -> Unit = {},
     onOpenCode: () -> Unit = {},
     onOpenEditor: () -> Unit = {},
+    onOpenPresets: () -> Unit = {},
 ) {
     val colors = SightCraftTheme.colors
     val preset = state.presets.getOrNull(state.selectedPresetIndex)
@@ -115,6 +124,10 @@ fun HomeContent(
                     .padding(horizontal = SightCraftSpacing.pad)
                     .padding(top = 2.dp, bottom = 20.dp),
             ) {
+                notificationNotice?.let { notice ->
+                    NotificationNoticeBanner(notice = notice, onClick = onOpenNotificationSettings)
+                    Spacer(Modifier.height(12.dp))
+                }
                 HeroCard(
                     preset = preset,
                     running = state.running,
@@ -126,9 +139,10 @@ fun HomeContent(
                     presets = state.presets,
                     selected = state.selectedPresetIndex,
                     onSelect = onSelectPreset,
+                    onManage = onOpenPresets,
                 )
                 Spacer(Modifier.height(14.dp))
-                FeaturedTemplatesSection()
+                FeaturedTemplatesSection(onAll = onOpenPresets)
             }
             ScTabBar(active = state.activeTab, onSelect = onSelectTab)
         }
@@ -408,6 +422,72 @@ private fun ReadoutCell(
 }
 
 // ---------------------------------------------------------------------------------------------
+// 通知栏恢复提示横幅（W6 / M2-03）
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * 通知栏入口不可用时的恢复提示（Android 13+ 拒绝通知权限或渠道被关闭）：
+ * 服务本身照常运行，横幅说明原因并提供前往系统通知设置的入口（PRD FR-02-05）。
+ */
+@Composable
+private fun NotificationNoticeBanner(notice: HomeNotice, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = SightCraftTheme.colors
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.warnSoft, shape)
+            .border(1.dp, colors.warn.copy(alpha = 0.35f), shape)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .background(colors.warn.copy(alpha = 0.16f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            ScIcon(
+                icon = SightCraftIcons.Bell,
+                contentDescription = null,
+                tint = colors.warn,
+                size = 18.dp,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = notice.title,
+                style = SightCraftType.label,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = notice.detail,
+                style = SightCraftType.captionSm,
+                color = colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "去开启", style = SightCraftType.sectionLink, color = colors.accent, maxLines = 1)
+            ScIcon(
+                icon = SightCraftIcons.ChevronRight,
+                contentDescription = null,
+                tint = colors.accent,
+                size = 14.dp,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // 快捷预设
 // ---------------------------------------------------------------------------------------------
 
@@ -421,9 +501,10 @@ private fun QuickPresetsSection(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onManage: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        ScSectionHeader(title = "快捷预设", actionText = "管理", onActionClick = {})
+        ScSectionHeader(title = "快捷预设", actionText = "管理", onActionClick = onManage)
         Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -517,9 +598,9 @@ private fun QuickPresetTile(
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun FeaturedTemplatesSection(modifier: Modifier = Modifier) {
+private fun FeaturedTemplatesSection(modifier: Modifier = Modifier, onAll: () -> Unit = {}) {
     Column(modifier = modifier.fillMaxWidth()) {
-        ScSectionHeader(title = "精选模板", actionText = "全部 12 套", onActionClick = {})
+        ScSectionHeader(title = "精选模板", actionText = "全部 12 套", onActionClick = onAll)
         Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),

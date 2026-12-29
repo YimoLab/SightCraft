@@ -37,13 +37,13 @@ val RecommendedHomePresets: List<HomePreset> = BuiltinTemplates.recommended.map 
     )
 }
 
-/** 自定义预设 → 首页展示模型：副标题优先取内置模板说明（按 id / 同名），否则标为自定义预设。 */
+/** 自定义预设 → 首页展示模型：副标题仅在内容与内置模板一致时取模板说明（按 id / 同名），否则标为自定义预设。 */
 fun Preset.toHomePreset(): HomePreset {
-    val template = BuiltinTemplates.find(id) ?: BuiltinTemplates.findByName(name)
     return HomePreset(
         id = id,
         name = name,
-        description = template?.description ?: "${shape.label} · 自定义预设",
+        description = BuiltinTemplates.matchingDescription(id, name, shape, params)
+            ?: "${shape.label} · 自定义预设",
         shape = shape,
         params = params,
     )

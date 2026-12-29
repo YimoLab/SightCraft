@@ -66,7 +66,6 @@ import com.sightcraft.core.designsystem.component.ScBottomSheet
 import com.sightcraft.core.designsystem.component.ScButton
 import com.sightcraft.core.designsystem.component.ScButtonSize
 import com.sightcraft.core.designsystem.component.ScButtonVariant
-import com.sightcraft.core.designsystem.component.ScCard
 import com.sightcraft.core.designsystem.component.ScIcon
 import com.sightcraft.core.designsystem.component.ScTopBar
 import com.sightcraft.core.designsystem.icon.SightCraftIcons
@@ -84,12 +83,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 准星码页（M3-04，design/code.html）：「导出分享」Tab 已落地——票券式准星码卡片（二维码 + CrossCode）、
- * 复制准星码、分享卡片（M3-07）；「导入准星码」Tab 为 M3-05（W6）占位。
+ * 准星码页（M3-04，design/code.html）：「导出分享」Tab——票券式准星码卡片（二维码 + CrossCode）、
+ * 复制准星码、分享卡片（M3-07）；「导入准星码」Tab——[CodeImportTab]（M3-05：粘贴 / 扫码 / 相册识别、解析预览、保存与启用）。
  *
  * - 导出对象 = 当前生效预设（`OverlayState.activePresetId`，缺失时取第一套 / 首装推荐），准星码用 [CrossCode.encode] 现场生成；
  * - 二维码由 [QrCodeEncoder]（ZXing Core）离线生成，不联网、不申请权限；
- * - 埋点 `preset_export`：method = qr / copy / share，result = ok / fail（[Analytics] 仅内存 + 日志，D8 未拍板）。
+ * - 埋点 `preset_export`：method = qr / copy / share，result = ok / fail；导入埋点 `crosscode_import` 在 [CodeImportTab]
+ *   （[Analytics] 仅内存 + 日志，D8 未拍板）。
  */
 @Composable
 fun CodeExportRoute(container: AppContainer, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -114,7 +114,7 @@ fun CodeExportRoute(container: AppContainer, onBack: () -> Unit, modifier: Modif
             ?: storedPresets.firstOrNull()
             ?: fallbackPreset()
     }
-    val subtitle = remember(preset.id, preset.name) { presetSubtitle(preset) }
+    val subtitle = remember(preset.id, preset.name, preset.shape, preset.params) { presetSubtitle(preset) }
     val presetIndex = myPresets.indexOfFirst { it.id == preset.id }.let { if (it >= 0) it else 0 }
     val badge = remember(presetIndex) { CodeTicketFormat.presetBadge(presetIndex) }
 
@@ -165,17 +165,17 @@ fun CodeExportRoute(container: AppContainer, onBack: () -> Unit, modifier: Modif
             onBack = onBack,
             modifier = Modifier.statusBarsPadding(),
         )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = SightCraftSpacing.pad)
-                .padding(top = 4.dp, bottom = 16.dp),
-        ) {
-            SegmentedTabs(selected = tab, onSelect = { tab = it })
-            Spacer(Modifier.height(14.dp))
-            if (tab == 0) {
+        if (tab == 0) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = SightCraftSpacing.pad)
+                    .padding(top = 4.dp, bottom = 16.dp),
+            ) {
+                SegmentedTabs(selected = tab, onSelect = { tab = it })
+                Spacer(Modifier.height(14.dp))
                 TicketCard(
                     preset = preset,
                     subtitle = subtitle,
@@ -200,11 +200,7 @@ fun CodeExportRoute(container: AppContainer, onBack: () -> Unit, modifier: Modif
                         color = colors.muted,
                     )
                 }
-            } else {
-                ImportPlaceholder()
             }
-        }
-        if (tab == 0) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -304,6 +300,12 @@ fun CodeExportRoute(container: AppContainer, onBack: () -> Unit, modifier: Modif
                     },
                 )
             }
+        } else {
+            CodeImportTab(
+                container = container,
+                header = { SegmentedTabs(selected = tab, onSelect = { tab = it }) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 
@@ -331,8 +333,8 @@ private fun fallbackPreset(): Preset {
 }
 
 private fun presetSubtitle(preset: Preset): String {
-    val template = BuiltinTemplates.find(preset.id) ?: BuiltinTemplates.findByName(preset.name)
-    return template?.description ?: "${preset.shape.label} · 自定义预设"
+    return BuiltinTemplates.matchingDescription(preset.id, preset.name, preset.shape, preset.params)
+        ?: "${preset.shape.label} · 自定义预设"
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -644,40 +646,6 @@ private fun CodeBlock(code: String) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// 导入占位（M3-05 / W6）
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun ImportPlaceholder() {
-    val colors = SightCraftTheme.colors
-    ScCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = "导入准星码", style = SightCraftType.h3, color = colors.ink)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "粘贴文本、扫码、相册识别与解析预览将在 M3-05（W6）提供；届时解析结果会先进入预览确认，" +
-                    "校验失败给出明确原因且不覆盖现有预设。",
-                style = SightCraftType.caption,
-                color = colors.muted,
-            )
-            Spacer(Modifier.height(12.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.surface2, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-            ) {
-                Text(
-                    text = "SC1.…（示例：在「导出分享」页复制任意准星码即可看到完整格式）",
-                    style = SightCraftType.monoCaption,
-                    color = colors.subtle,
-                )
-            }
         }
     }
 }

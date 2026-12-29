@@ -208,6 +208,11 @@ private fun W4Screen(container: AppContainer, onBack: () -> Unit) {
                         style = SightCraftType.caption,
                         color = colors.ink2,
                     )
+                    Text(
+                        text = "通知栏访问：${controller.notificationAccess()} · 振动开关=${persisted?.settings?.hapticsEnabled}",
+                        style = SightCraftType.caption,
+                        color = colors.ink2,
+                    )
                     status.lastError?.let { error ->
                         Text(text = error, style = SightCraftType.caption, color = colors.danger)
                     }
@@ -295,6 +300,20 @@ private fun W4Screen(container: AppContainer, onBack: () -> Unit) {
                         ScSwitch(
                             checked = persisted?.settings?.ballLocked ?: false,
                             onCheckedChange = { setBallLocked(it) },
+                            small = true,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("操作振动反馈（M2-04，小窗菜单点选时）", style = SightCraftType.caption, color = colors.ink)
+                        ScSwitch(
+                            checked = persisted?.settings?.hapticsEnabled ?: true,
+                            onCheckedChange = { enabled ->
+                                scope.launch { stateRepository.updateSettings { it.copy(hapticsEnabled = enabled) } }
+                            },
                             small = true,
                         )
                     }
