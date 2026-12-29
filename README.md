@@ -93,6 +93,10 @@ repository.storageNotice.collect { notice -> if (notice != null) { /* 提示用�
 - 说明：debug APK 的 merged manifest 会由 `androidx.core` 自动注入一条 `com.sightcraft.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（应用自签名的 signature 级权限，供 `registerReceiver(RECEIVER_NOT_EXPORTED)` 在 Android 13 以下使用），**不是系统权限、不涉及用户授权**；AC-10 的 Manifest 核查以此口径为准。
 - 全部能力仅限：视觉覆盖（悬浮窗）+ 独立训练（App 内小游戏）+ 本地离线计算与分享。
 
+## 许可证
+
+本项目为 **YimoLab 的专有财产，保留所有权利**（详见根目录 `LICENSE`）。未经书面许可，不得复制、分发、修改或用于商业用途；仓库公开展示不构成任何许可。
+
 ## W1 进度（2026-12-29）
 
 | 任务 | 状态 | 说明 |
