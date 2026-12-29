@@ -1,0 +1,53 @@
+package com.sightcraft.app.analytics
+
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * 埋点记录（W5，PRD 9.2）：**仅内存 + Logcat**。
+ *
+ * D8（是否接入本地统计 SDK / 统计口径）尚未拍板：本对象不落盘、不联网、不采集任何设备或账号信息，
+ * 只保留最近 [MAX_EVENTS] 条事件供 UI / 调试面板回看，并输出 `SightCraftAnalytics` 日志。
+ * 后续 D8 结论落地时只需替换 [record] 的接收端，调用点（`preset_export` 等）保持不变。
+ */
+object Analytics {
+
+    private const val TAG = "SightCraftAnalytics"
+    private const val MAX_EVENTS = 50
+
+    /** 一条埋点事件。 */
+    data class Event(
+        val name: String,
+        val params: Map<String, String>,
+        val timestampMs: Long,
+    )
+
+    private val _events = MutableStateFlow<List<Event>>(emptyList())
+
+    /** 最近事件（新的在后），仅当前进程有效。 */
+    val events: StateFlow<List<Event>> = _events.asStateFlow()
+
+    fun record(name: String, params: Map<String, String> = emptyMap()) {
+        val event = Event(name = name, params = params, timestampMs = System.currentTimeMillis())
+        _events.update { (it + event).takeLast(MAX_EVENTS) }
+        Log.i(TAG, "event=$name params=$params")
+    }
+
+    fun clear() {
+        _events.value = emptyList()
+    }
+
+    // ---- 事件名 / 参数常量（PRD 9.2） ----
+
+    const val EVENT_PRESET_EXPORT = "preset_export"
+    const val METHOD_COPY = "copy"
+    const val METHOD_QR = "qr"
+    const val METHOD_SHARE = "share"
+    const val PARAM_METHOD = "method"
+    const val PARAM_RESULT = "result"
+    const val RESULT_OK = "ok"
+    const val RESULT_FAIL = "fail"
+}

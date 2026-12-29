@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sightcraft.app.AppContainer
 import com.sightcraft.app.SightCraftApplication
-import com.sightcraft.app.overlay.PersistOverlayCommits
 import com.sightcraft.app.overlay.toBallConfig
 import com.sightcraft.app.presets.PresetActions
 import com.sightcraft.core.data.PersistedState
@@ -112,7 +111,7 @@ private fun W4Screen(container: AppContainer, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     val status by controller.status.collectAsStateWithLifecycle()
-    PersistOverlayCommits(stateRepository, status)
+    // 位置调整 / 小窗拖动提交落盘：W5 起由 AppContainer 进程级协程统一处理
     val presets by presetRepository.presets.collectAsStateWithLifecycle(initialValue = emptyList())
     var persisted by remember { mutableStateOf<PersistedState?>(null) }
     LaunchedEffect(stateRepository) { stateRepository.state.collect { persisted = it } }

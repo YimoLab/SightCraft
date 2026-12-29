@@ -15,6 +15,8 @@
         任何新增权限或 SDK 需产品 + 研发负责人双签，并同步更新 PRD 6.3 权限表、隐私政策与 AC-10。
         服务声明（OverlayService，exported=false，foregroundServiceType=specialUse + PROPERTY_SPECIAL_USE_FGS_SUBTYPE）
         位于 :core:overlay 的 AndroidManifest.xml，由 Manifest 合并进入本包。
+        W5 新增依赖：com.google.zxing:core（PRD 8.1 指定，离线二维码生成，纯 Java 库、无新增权限）；
+        W5 新增组件：FileProvider（分享卡片缓存目录只读授权，无新增权限；不属于权限 / SDK 口子，仅 Manifest 组件）。
     -->
 
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -36,12 +38,24 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.SightCraft">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- M3-07 分享卡片：仅共享 cacheDir/share/ 下的 PNG，只读授权（androidx.core.content.FileProvider） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

@@ -37,6 +37,11 @@ class PresetActions(
     suspend fun apply(preset: Preset): ApplyOutcome {
         stateRepository.updateOverlay { it.copy(activePresetId = preset.id) }
         return if (controller.update(preset.toOverlayContent())) {
+            // 服务运行中：若准星此前被小窗菜单隐藏（服务与小窗仍在），应用预设时一并重新显示
+            if (!controller.status.value.reticleVisible) {
+                controller.setReticleVisible(true)
+                stateRepository.updateOverlay { it.copy(enabled = true) }
+            }
             ApplyOutcome.UPDATED_LIVE
         } else {
             ApplyOutcome.SELECTED_ONLY
@@ -56,6 +61,7 @@ class PresetActions(
         val running = controller.status.value.running
         if (running) {
             controller.update(content)
+            if (!controller.status.value.reticleVisible) controller.setReticleVisible(true)
         } else {
             val state = stateRepository.state.first()
             controller.start(

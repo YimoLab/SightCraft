@@ -14,26 +14,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sightcraft.app.AppContainer
-import com.sightcraft.app.overlay.PersistOverlayCommits
 import com.sightcraft.app.overlay.toBallConfig
 import com.sightcraft.core.data.PersistedState
 import com.sightcraft.core.designsystem.component.ScTab
+import com.sightcraft.core.model.Preset
 import com.sightcraft.core.overlay.BallConfig
 import kotlinx.coroutines.launch
 
 /**
- * 首页状态容器（W3 起接入真实悬浮准星，见 [com.sightcraft.core.overlay.OverlayController]）：
+ * 首页状态容器（W3 起接入真实悬浮准星；W5 起快捷预设来自数据层 `PresetRepository`，M3-02）：
  *
- * - 运行态以服务真实状态为准（`status.running && status.visible`），不盲信持久化的 `OverlayState.enabled`；
+ * - 运行态以服务真实状态为准（`status.running && status.visible && status.reticleVisible`），不盲信持久化的 `OverlayState.enabled`；
+ *   小窗菜单「显示准星」关闭准星时（服务与小窗仍在）首页视为「已关闭」，再次开启会重新显示准星；
  * - Hero 开关：开启前校验「显示在其他应用上层」权限（缺失时跳系统授权页并提示），开启 / 关闭同时持久化
  *   `OverlayState.enabled` 与 `activePresetId`；启动时带上持久化的偏移比例与小窗配置（M2-01）；
- * - 快捷预设：选中即持久化 `activePresetId`，服务运行中时实时 `update` 到悬浮准星（M1-04）；
- * - 位置调整 / 小窗拖动提交（M1-05 / M2-01）：服务推送提交序号 `offsetCommitSeq` / `ballCommitSeq` 时，
- *   把量化后的偏移 / 小窗位置比例写回 `OverlayState`；
+ * - 快捷预设：首装 3 套推荐 + 用户自定义（不含官方 12 套模板）；数据层首装写入完成前以 [RecommendedHomePresets] 占位；
+ *   选中即持久化 `activePresetId`，服务运行中时实时 `update` 到悬浮准星（M1-04）；
+ * - 位置调整 / 小窗拖动提交（M1-05 / M2-01）与冷启动 `enabled` 对账：W5 起由 [AppContainer] 进程级协程统一处理，
+ *   覆盖所有页面与后台，本页只读取状态；
  * - 服务失败原因（`status.lastError`，如悬浮窗权限被回收）以 Toast 提示；首页一键恢复横幅在 M4-04 落地。
  */
 @Composable
-fun HomeRoute(container: AppContainer, modifier: Modifier = Modifier) {
+fun HomeRoute(
+    container: AppContainer,
+    modifier: Modifier = Modifier,
+    onOpenCode: () -> Unit = {},
+    onOpenEditor: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = container.stateRepository
@@ -43,27 +50,24 @@ fun HomeRoute(container: AppContainer, modifier: Modifier = Modifier) {
     LaunchedEffect(repository) {
         repository.state.collect { persisted = it }
     }
+    var storedPresets by remember { mutableStateOf<List<Preset>>(emptyList()) }
+    LaunchedEffect(container) {
+        container.presetRepository.presets.collect { storedPresets = it }
+    }
     val overlayStatus by controller.status.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf(ScTab.Home) }
 
-    // 位置调整 / 小窗拖动提交落盘（M1-05 / M2-01）
-    PersistOverlayCommits(repository, overlayStatus)
-
-    // 冷启动对账：服务与 App 同进程，进程重启时服务必未运行；把上次残留的 enabled=true 归位，
-    // 避免持久化状态与真实开关不一致（异常退出的「一键恢复」在 M4-04 落地）。
-    var reconciled by remember { mutableStateOf(false) }
-    LaunchedEffect(persisted) {
-        val current = persisted ?: return@LaunchedEffect
-        if (reconciled) return@LaunchedEffect
-        reconciled = true
-        if (current.overlay.enabled && !controller.status.value.running) {
-            repository.updateOverlay { it.copy(enabled = false) }
-        }
-    }
+    // 位置调整 / 小窗拖动提交落盘（M1-05 / M2-01）与冷启动 enabled 对账：W5 起由 AppContainer 进程级协程统一处理
 
     val overlayState = persisted?.overlay
-    val selectedIndex = QuickPresets.indexOfId(overlayState?.activePresetId)
-    val running = overlayStatus.running && overlayStatus.visible
+    val presets: List<HomePreset> = if (storedPresets.isEmpty()) {
+        RecommendedHomePresets
+    } else {
+        storedPresets.filter { !it.isBuiltin }.take(3).map { it.toHomePreset() }
+            .ifEmpty { RecommendedHomePresets }
+    }
+    val selectedIndex = presets.indexOfFirst { it.id == overlayState?.activePresetId }.let { if (it >= 0) it else 0 }
+    val running = overlayStatus.running && overlayStatus.visible && overlayStatus.reticleVisible
 
     // 服务侧失败（如 addView 被拒）时提示用户；成功应用内容后 lastError 会被服务清空
     LaunchedEffect(overlayStatus.lastError) {
@@ -77,10 +81,11 @@ fun HomeRoute(container: AppContainer, modifier: Modifier = Modifier) {
             running = running,
             selectedPresetIndex = selectedIndex,
             activeTab = activeTab,
+            presets = presets,
         ),
         modifier = modifier,
         onToggleRunning = { enable ->
-            val preset = QuickPresets.items[selectedIndex]
+            val preset = presets[selectedIndex]
             if (enable) {
                 if (!controller.canDrawOverlays()) {
                     Toast.makeText(
@@ -112,12 +117,14 @@ fun HomeRoute(container: AppContainer, modifier: Modifier = Modifier) {
             }
         },
         onSelectPreset = { index ->
-            val preset = QuickPresets.items[index]
+            val preset = presets.getOrNull(index) ?: return@HomeContent
             if (running) controller.update(preset.content)
             scope.launch {
                 repository.updateOverlay { it.copy(activePresetId = preset.id) }
             }
         },
         onSelectTab = { activeTab = it },
+        onOpenCode = onOpenCode,
+        onOpenEditor = onOpenEditor,
     )
 }

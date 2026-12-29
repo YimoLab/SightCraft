@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 分享卡片仅暴露 cacheDir/share/ 下的 PNG（M3-07）；不暴露其它缓存或文件 -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

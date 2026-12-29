@@ -59,6 +59,7 @@ data class HomeUiState(
     val running: Boolean = true,
     val selectedPresetIndex: Int = 0,
     val activeTab: ScTab = ScTab.Home,
+    val presets: List<HomePreset> = RecommendedHomePresets,
 )
 
 /**
@@ -77,9 +78,13 @@ fun HomeContent(
     onToggleRunning: (Boolean) -> Unit = {},
     onSelectPreset: (Int) -> Unit = {},
     onSelectTab: (ScTab) -> Unit = {},
+    onOpenCode: () -> Unit = {},
+    onOpenEditor: () -> Unit = {},
 ) {
     val colors = SightCraftTheme.colors
-    val preset = QuickPresets.items[state.selectedPresetIndex.coerceIn(0, QuickPresets.items.lastIndex)]
+    val preset = state.presets.getOrNull(state.selectedPresetIndex)
+        ?: state.presets.firstOrNull()
+        ?: RecommendedHomePresets.first()
 
     Box(
         modifier = modifier
@@ -101,7 +106,7 @@ fun HomeContent(
             },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            HomeHeader(modifier = Modifier.statusBarsPadding())
+            HomeHeader(onOpenCode = onOpenCode, modifier = Modifier.statusBarsPadding())
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -110,9 +115,18 @@ fun HomeContent(
                     .padding(horizontal = SightCraftSpacing.pad)
                     .padding(top = 2.dp, bottom = 20.dp),
             ) {
-                HeroCard(preset = preset, running = state.running, onRunningChange = onToggleRunning)
+                HeroCard(
+                    preset = preset,
+                    running = state.running,
+                    onRunningChange = onToggleRunning,
+                    onEdit = onOpenEditor,
+                )
                 Spacer(Modifier.height(14.dp))
-                QuickPresetsSection(selected = state.selectedPresetIndex, onSelect = onSelectPreset)
+                QuickPresetsSection(
+                    presets = state.presets,
+                    selected = state.selectedPresetIndex,
+                    onSelect = onSelectPreset,
+                )
                 Spacer(Modifier.height(14.dp))
                 FeaturedTemplatesSection()
             }
@@ -126,7 +140,7 @@ fun HomeContent(
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun HomeHeader(modifier: Modifier = Modifier) {
+private fun HomeHeader(onOpenCode: () -> Unit, modifier: Modifier = Modifier) {
     val colors = SightCraftTheme.colors
     Row(
         modifier = modifier
@@ -151,8 +165,8 @@ private fun HomeHeader(modifier: Modifier = Modifier) {
         }
         ScIconButton(
             icon = SightCraftIcons.QrCode,
-            contentDescription = "扫描或导入准星码",
-            onClick = {},
+            contentDescription = "准星码（导出 / 导入）",
+            onClick = onOpenCode,
             variant = ScIconButtonVariant.Glass,
         )
     }
@@ -164,9 +178,10 @@ private fun HomeHeader(modifier: Modifier = Modifier) {
 
 @Composable
 private fun HeroCard(
-    preset: QuickPreset,
+    preset: HomePreset,
     running: Boolean,
     onRunningChange: (Boolean) -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = SightCraftTheme.colors
@@ -235,14 +250,14 @@ private fun HeroCard(
                     )
                 }
             }
-            HeroStage(running = running)
+            HeroStage(running = running, onEdit = onEdit)
             HeroReadout(params = preset.params)
         }
     }
 }
 
 @Composable
-private fun HeroStage(running: Boolean, modifier: Modifier = Modifier) {
+private fun HeroStage(running: Boolean, onEdit: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -258,6 +273,7 @@ private fun HeroStage(running: Boolean, modifier: Modifier = Modifier) {
                 .padding(start = 8.dp),
         )
         HeroEditPill(
+            onClick = onEdit,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 8.dp),
@@ -306,7 +322,7 @@ private fun HeroLivePill(running: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HeroEditPill(modifier: Modifier = Modifier) {
+private fun HeroEditPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = SightCraftTheme.colors
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -315,7 +331,7 @@ private fun HeroEditPill(modifier: Modifier = Modifier) {
             .background(Color(0xD1121A28), shape)
             .border(1.dp, colors.lineStrong, shape)
             .clip(shape)
-            .clickable {}
+            .clickable(onClick = onClick)
             .padding(start = 11.dp, end = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -396,11 +412,12 @@ private fun ReadoutCell(
 // ---------------------------------------------------------------------------------------------
 
 /**
- * 快捷预设（三格）：数据来自 [QuickPresets]（PRD 附录 15.1 首装推荐参数），
+ * 快捷预设（三格）：数据来自数据层 `PresetRepository` 的「我的预设」（M3-02 首装 3 套推荐），
  * 图标由 [ReticleCanvas] 用真实渲染器几何按真实参数绘制——图标即悬浮准星的实际样式。
  */
 @Composable
 private fun QuickPresetsSection(
+    presets: List<HomePreset>,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -412,7 +429,7 @@ private fun QuickPresetsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            QuickPresets.items.forEachIndexed { index, preset ->
+            presets.forEachIndexed { index, preset ->
                 QuickPresetTile(
                     preset = preset,
                     active = index == selected,
@@ -426,7 +443,7 @@ private fun QuickPresetsSection(
 
 @Composable
 private fun QuickPresetTile(
-    preset: QuickPreset,
+    preset: HomePreset,
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
