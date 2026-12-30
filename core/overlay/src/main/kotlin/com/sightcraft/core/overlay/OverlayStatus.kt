@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.update
  * @property ballCommitSeq 小窗位置提交序号：每次松手吸边 +1，UI 观察到变化后把 [ballXRatio] / [ballYRatio] 落盘
  * @property reticleVisible 准星是否可见（M2-02 小窗菜单「显示准星」开关；隐藏时服务与小窗继续运行）
  * @property menuOpen 悬浮小窗菜单当前是否展开（M2-02）
+ * @property lastHeartbeatAtMs 前台服务最近一次心跳（`SystemClock.elapsedRealtime()` 时基，ms；0 = 无心跳）；
+ *   服务运行期间每 [OverlayHeartbeat.INTERVAL_MS] 刷新一次，供「权限与保活自检」页「最近一次心跳」展示（M4-02，W7）
  */
 data class OverlayStatus(
     val running: Boolean = false,
@@ -63,6 +65,7 @@ data class OverlayStatus(
     val ballCommitSeq: Int = 0,
     val reticleVisible: Boolean = true,
     val menuOpen: Boolean = false,
+    val lastHeartbeatAtMs: Long = 0L,
 )
 
 /**

@@ -95,7 +95,7 @@ class SightCraftStateSerializerTest {
             "\"color\"", "\"size\"", "\"thickness\"", "\"outline\"", "\"outlineColor\"", "\"gap\"", "\"alpha\"", "\"rotation\"", "\"animation\"",
             "\"enabled\"", "\"activePresetId\"", "\"offsetXRatio\"", "\"offsetYRatio\"", "\"ballX\"", "\"ballY\"", "\"ballVisible\"",
             "\"themeMode\"", "\"hapticsEnabled\"", "\"doubleTapSwitch\"", "\"analyticsOptIn\"", "\"notificationEnabled\"",
-            "\"ballSize\"", "\"ballLocked\"", "\"draft\"", "\"presetId\"",
+            "\"ballSize\"", "\"ballLocked\"", "\"onboardingCompleted\"", "\"ballCoachSeen\"", "\"draft\"", "\"presetId\"",
         )) {
             assertTrue("缺少字段 $key，实际 JSON：$text", text.contains(key))
         }

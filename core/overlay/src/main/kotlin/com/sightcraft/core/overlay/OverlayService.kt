@@ -115,6 +115,15 @@ class OverlayService : Service() {
         if (menuOpen) closeMenu("auto 5s idle")
     }
 
+    // ---- M4-02 服务心跳（W7）：运行期间每 15 秒刷新 lastHeartbeatAtMs，「权限与保活自检」页展示 ----
+    private val heartbeatRunnable = object : Runnable {
+        override fun run() {
+            if (lastContent == null) return
+            beatHeartbeat()
+            mainHandler.postDelayed(this, OverlayHeartbeat.INTERVAL_MS)
+        }
+    }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
@@ -259,6 +268,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(heartbeatRunnable)
         closeMenu("destroy")
         removeBall()
         if (receiverRegistered) {
@@ -304,6 +314,9 @@ class OverlayService : Service() {
         }
         val startNs = System.nanoTime()
         lastContent = content
+        // M4-02：内容生效即记一次心跳，并确保心跳定时器在跑（首次 start / 重建 / 实时更新均覆盖）
+        beatHeartbeat()
+        scheduleHeartbeat()
         val view = overlayView
         if (view == null) {
             showOverlay(content, startNs)
@@ -1186,6 +1199,18 @@ class OverlayService : Service() {
     // ---------------------------------------------------------------------------------------------
     // 前台服务与通知（M1-03 / M2-03）
     // ---------------------------------------------------------------------------------------------
+
+    /** 记录一次服务心跳（M4-02，W7）：主线程写入 `OverlayStatus.lastHeartbeatAtMs`。 */
+    private fun beatHeartbeat() {
+        val now = SystemClock.elapsedRealtime()
+        OverlayRuntime.update { it.copy(lastHeartbeatAtMs = now) }
+    }
+
+    /** 重置心跳定时器（M4-02，W7）：[OverlayHeartbeat.INTERVAL_MS] 后再次记录。 */
+    private fun scheduleHeartbeat() {
+        mainHandler.removeCallbacks(heartbeatRunnable)
+        mainHandler.postDelayed(heartbeatRunnable, OverlayHeartbeat.INTERVAL_MS)
+    }
 
     private fun enterForeground() {
         val notification = buildNotification()
