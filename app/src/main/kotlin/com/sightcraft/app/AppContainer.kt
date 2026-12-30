@@ -17,7 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -32,9 +31,11 @@ import kotlinx.coroutines.launch
  * 2. 小窗菜单「我的预设」列表与当前预设 → 推送给运行中的悬浮服务（M2-02）；
  * 3. 小窗菜单动作事件 → 写回 DataStore（`OverlayState.enabled / activePresetId / ballVisible`，M2-02）；
  * 4. 位置调整 / 小窗拖动提交 → 写回 `OverlayState.offsetXRatio / offsetYRatio / ballX / ballY`（M1-05 / M2-01，W5 起改为进程级，不再只在首页组合期生效）；
- * 5. 冷启动 `enabled` 对账（W3 首页逻辑，W5 起进程级，直接进入准星码 / 编辑页等非首页入口时同样生效）；
- * 6. 预设资料（我的预设 + 当前生效预设名）→ 推送给运行中的悬浮服务（M2-02 菜单 / M2-03 通知栏共用，`OverlayPresetFeed`）；
- * 7. 操作反馈振动开关（`AppSettings.hapticsEnabled`，M2-04）→ 推送给运行中的悬浮服务。
+ * 5. 预设资料（我的预设 + 当前生效预设名）→ 推送给运行中的悬浮服务（M2-02 菜单 / M2-03 通知栏共用，`OverlayPresetFeed`）；
+ * 6. 操作反馈振动开关（`AppSettings.hapticsEnabled`，M2-04）→ 推送给运行中的悬浮服务。
+ *
+ * 说明（W7 / M4-03）：W3–W6 在冷启动时把残留的 `OverlayState.enabled` 归位为 false 的对账逻辑已移除——
+ * `enabled` 表达「用户希望准星开启」的意图，进程被系统清理 / 强制停止后重开时由首页横幅「准星服务已停止 · 一键恢复」提示恢复（PRD FR-05-02）。
  */
 class AppContainer(context: Context) {
 
@@ -57,17 +58,6 @@ class AppContainer(context: Context) {
     init {
         // M1-05 / M2-01：位置调整与小窗拖动提交落盘（进程级，任意页面与后台均生效）
         appScope.launchOverlayCommitPersistence(stateRepository, overlayController)
-        // 冷启动 enabled 对账（W3 首页逻辑，W5 起进程级，任意入口页均生效）：
-        // 服务与 App 同进程，进程重启时服务必未运行（START_STICKY 无内容重建会自停），
-        // 把上次残留的 enabled=true 归位，避免持久化状态与真实开关不一致（异常退出的「一键恢复」在 M4-04 落地）。
-        appScope.launch {
-            runCatching {
-                val current = stateRepository.state.first()
-                if (current.overlay.enabled && !overlayController.status.value.running) {
-                    stateRepository.updateOverlay { it.copy(enabled = false) }
-                }
-            }
-        }
         // M3-02：首装写入 3 套推荐（我的预设）+ 12 套官方模板；幂等，仅 seedVersion 落后时写一次
         appScope.launch {
             runCatching { presetSeeder.seedIfNeeded() }

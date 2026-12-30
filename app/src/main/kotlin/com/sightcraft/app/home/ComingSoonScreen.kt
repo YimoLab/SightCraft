@@ -302,24 +302,10 @@ object ComingSoonPages {
             footnote = "本页为占位页：准星库（M5-02）在 W8 交付后替换。当前可从首页「快捷预设 · 管理」或准星码页导入 / 导出预设。",
         )
 
-        ScTab.Profile -> ComingSoonSpec(
-            tab = ScTab.Profile,
-            title = "我的",
-            subtitle = "离线模式 · 数据只保存在这台设备。",
-            stage = NEXT_STAGE,
-            intro = "本地玩家卡、偏好与工具、通知 / 振动设置、权限与保活自检正在开发中。",
-            features = listOf(
-                ComingSoonFeature(SightCraftIcons.User, "本地玩家卡", "我的准星数与训练统计（V1 接真实数据）", "MVP"),
-                ComingSoonFeature(SightCraftIcons.Bell, "通知 / 振动", "常驻通知开关与操作反馈振动（设置可关）", "MVP"),
-                ComingSoonFeature(SightCraftIcons.ShieldCheck, "权限与保活自检", "悬浮窗 / 电池优化 / 通知权限与后台自检", "MVP"),
-                ComingSoonFeature(SightCraftIcons.Settings, "外观与清除数据", "深浅色主题、隐私政策与关于、清除本地数据", "MVP"),
-            ),
-            footnote = "本页为占位页：我的 / 设置（M5-04）在 W7–W8 交付后替换。",
-        )
-
-        ScTab.Home -> ComingSoonSpec(
-            tab = ScTab.Home,
-            title = "首页",
+        // W7 起「我的」由正式页（profile/ProfileScreen.kt）承载；首页不占位。保留空配置仅为 when 穷尽
+        ScTab.Profile, ScTab.Home -> ComingSoonSpec(
+            tab = tab,
+            title = "",
             subtitle = "",
             stage = "",
             intro = "",

@@ -2,6 +2,12 @@ package com.sightcraft.app.home
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,15 +17,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sightcraft.app.AppContainer
 import com.sightcraft.app.overlay.toBallConfig
+import com.sightcraft.app.presets.PresetActions
 import com.sightcraft.core.data.PersistedState
+import com.sightcraft.core.designsystem.component.ScBottomSheet
+import com.sightcraft.core.designsystem.component.ScButton
 import com.sightcraft.core.designsystem.component.ScTab
+import com.sightcraft.core.designsystem.icon.SightCraftIcons
+import com.sightcraft.core.designsystem.theme.SightCraftSpacing
+import com.sightcraft.core.designsystem.theme.SightCraftTheme
+import com.sightcraft.core.designsystem.theme.SightCraftType
+import com.sightcraft.core.model.BuiltinTemplates
 import com.sightcraft.core.model.Preset
 import com.sightcraft.core.overlay.BallConfig
 import com.sightcraft.core.overlay.NotificationAccess
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -31,13 +47,15 @@ import kotlinx.coroutines.launch
  *   `OverlayState.enabled` 与 `activePresetId`；启动时带上持久化的偏移比例与小窗配置（M2-01）；
  * - 快捷预设：首装 3 套推荐 + 用户自定义（不含官方 12 套模板）；数据层首装写入完成前以 [RecommendedHomePresets] 占位；
  *   选中即持久化 `activePresetId`，服务运行中时实时 `update` 到悬浮准星（M1-04）；
- * - 位置调整 / 小窗拖动提交（M1-05 / M2-01）与冷启动 `enabled` 对账：W5 起由 [AppContainer] 进程级协程统一处理，
- *   覆盖所有页面与后台，本页只读取状态；
- * - 通知栏入口恢复提示（W6 / M2-03）：每次回到前台检查系统通知权限与「准星运行中」渠道，
- *   不可用时首页显示横幅「去开启」，点击跳到系统本应用通知设置；服务本身照常运行（Android 13+ 拒绝通知的降级）；
- * - 底部 5 Tab（W6 / M5-07）：点击 Tab 经 [onSelectTab] 交给 MainActivity 切路由（准星库 / 训练 / 工具 / 我的当前为占位页），
- *   「快捷预设 · 管理」「精选模板 · 全部 12 套」也进入准星库 Tab；
- * - 服务失败原因（`status.lastError`，如悬浮窗权限被回收）以 Toast 提示；首页一键恢复横幅在 M4-04 落地。
+ * - 位置调整 / 小窗拖动提交（M1-05 / M2-01）：W5 起由 [AppContainer] 进程级协程统一处理，本页只读取状态；
+ * - 顶部恢复横幅（每次回到前台自动自检，PRD FR-05-02，W7 / M4-03）：
+ *   1. 悬浮窗权限被回收（`enabled == true` 或服务仍记着在跑，但 `Settings.canDrawOverlays` 为 false）→「悬浮窗权限已关闭 · 去授权」；
+ *   2. 准星服务已停止（`enabled == true` 但服务未运行，如被系统清理 / 强制停止后重开）→「准星服务已停止 · 一键恢复」
+ *      （重新应用当前预设并启动服务）；
+ *   3. 通知栏入口不可用（W6 / M2-03）→「去开启」跳到本应用通知设置；
+ * - 首次开启悬浮层后弹出一次小窗使用提示（`AppSettings.ballCoachSeen`，PRD FR-05-01）：「拖动悬浮小窗可移动，点击可快速开关」；
+ * - 底部 5 Tab（W6 / M5-07）：点击 Tab 经 [onSelectTab] 交给 MainActivity 切路由；
+ * - 服务失败原因（`status.lastError`，如悬浮窗权限被回收）以 Toast 提示。
  */
 @Composable
 fun HomeRoute(
@@ -49,6 +67,7 @@ fun HomeRoute(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colors = SightCraftTheme.colors
     val repository = container.stateRepository
     val controller = container.overlayController
 
@@ -62,27 +81,88 @@ fun HomeRoute(
     }
     val overlayStatus by controller.status.collectAsStateWithLifecycle()
 
-    // M2-03：通知栏入口可用性（每次回到前台刷新，覆盖从系统设置页返回后的状态变化）
+    // W6 / M2-03 + W7 / M4-03：每次回到前台刷新系统权限与服务前提（覆盖从系统设置页返回后的状态变化）
     var notificationAccess by remember { mutableStateOf(controller.notificationAccess()) }
+    var canDrawOverlays by remember { mutableStateOf(controller.canDrawOverlays()) }
     LifecycleResumeEffect(controller) {
         notificationAccess = controller.notificationAccess()
+        canDrawOverlays = controller.canDrawOverlays()
         onPauseOrDispose { }
     }
-    val notificationNotice = when (notificationAccess) {
-        NotificationAccess.ENABLED -> null
-        NotificationAccess.APP_BLOCKED -> HomeNotice(
-            title = "通知栏控制未开启",
-            detail = "系统通知权限未开启，点此前往设置开启",
-        )
-        NotificationAccess.CHANNEL_BLOCKED -> HomeNotice(
-            title = "通知渠道「准星运行中」已关闭",
-            detail = "服务仍会正常运行，点此前往设置重新开启通知",
-        )
+
+    fun openNotificationSettings() {
+        runCatching {
+            context.startActivity(
+                controller.notificationSettingsIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
     }
 
-    // 位置调整 / 小窗拖动提交落盘（M1-05 / M2-01）与冷启动 enabled 对账：W5 起由 AppContainer 进程级协程统一处理
+    fun openOverlayPermission() {
+        runCatching {
+            context.startActivity(
+                controller.overlayPermissionIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 
     val overlayState = persisted?.overlay
+    val overlayEnabled = overlayState?.enabled == true
+
+    val notices = buildList {
+        if (!canDrawOverlays && (overlayEnabled || overlayStatus.running)) {
+            add(
+                HomeNotice(
+                    kind = HomeNoticeKind.OverlayPermission,
+                    title = "悬浮窗权限已关闭",
+                    detail = "准星无法显示在其他应用上层，点此重新授权",
+                    actionText = "去授权",
+                    icon = SightCraftIcons.DeviceMobile,
+                ),
+            )
+        }
+        if (overlayEnabled && !overlayStatus.running) {
+            add(
+                HomeNotice(
+                    kind = HomeNoticeKind.ServiceStopped,
+                    title = "准星服务已停止",
+                    detail = "上次开启的准星已停止运行，点此一键恢复",
+                    actionText = "一键恢复",
+                    icon = SightCraftIcons.Refresh,
+                ),
+            )
+        }
+        when (notificationAccess) {
+            NotificationAccess.ENABLED -> Unit
+            NotificationAccess.APP_BLOCKED -> add(
+                HomeNotice(
+                    kind = HomeNoticeKind.NotificationAccess,
+                    title = "通知栏控制未开启",
+                    detail = "系统通知权限未开启，点此前往设置开启",
+                    actionText = "去开启",
+                    icon = SightCraftIcons.Bell,
+                ),
+            )
+            NotificationAccess.CHANNEL_BLOCKED -> add(
+                HomeNotice(
+                    kind = HomeNoticeKind.NotificationAccess,
+                    title = "通知渠道「准星运行中」已关闭",
+                    detail = "服务仍会正常运行，点此前往设置重新开启通知",
+                    actionText = "去开启",
+                    icon = SightCraftIcons.Bell,
+                ),
+            )
+        }
+    }
+
+    // W7 / M4-01：首次开启悬浮层后的一次性小窗使用引导（只提示 1 次）
+    var coachDismissed by remember { mutableStateOf(false) }
+    val showCoach = !coachDismissed && overlayStatus.running && persisted?.settings?.ballCoachSeen == false
+    val markCoachSeen: () -> Unit = {
+        coachDismissed = true
+        scope.launch { repository.updateSettings { it.copy(ballCoachSeen = true) } }
+    }
+
     val presets: List<HomePreset> = if (storedPresets.isEmpty()) {
         RecommendedHomePresets
     } else {
@@ -107,28 +187,48 @@ fun HomeRoute(
             presets = presets,
         ),
         modifier = modifier,
-        notificationNotice = notificationNotice,
-        onOpenNotificationSettings = {
-            runCatching {
-                context.startActivity(
-                    controller.notificationSettingsIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+        notices = notices,
+        onNoticeClick = { notice ->
+            when (notice.kind) {
+                HomeNoticeKind.NotificationAccess -> openNotificationSettings()
+                HomeNoticeKind.OverlayPermission -> openOverlayPermission()
+                HomeNoticeKind.ServiceStopped -> scope.launch {
+                    // 一键恢复：重新应用当前预设（缺省红点圈）并启动悬浮层
+                    if (!controller.canDrawOverlays()) {
+                        canDrawOverlays = false
+                        openOverlayPermission()
+                        return@launch
+                    }
+                    val state = repository.state.first()
+                    val preset = storedPresets.firstOrNull { it.id == state.overlay.activePresetId }
+                        ?: storedPresets.firstOrNull { it.id == BuiltinTemplates.defaultRecommendedId }
+                        ?: storedPresets.firstOrNull { !it.isBuiltin }
+                        ?: storedPresets.firstOrNull()
+                    if (preset == null) {
+                        Toast.makeText(context, "暂无可用准星，请稍后重试", Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                    when (container.presetActions.applyAndEnable(preset)) {
+                        PresetActions.ApplyOutcome.NEEDS_OVERLAY_PERMISSION -> {
+                            canDrawOverlays = controller.canDrawOverlays()
+                            openOverlayPermission()
+                        }
+                        else -> Unit
+                    }
+                }
             }
         },
         onToggleRunning = { enable ->
             val preset = presets[selectedIndex]
             if (enable) {
                 if (!controller.canDrawOverlays()) {
+                    canDrawOverlays = false
                     Toast.makeText(
                         context,
                         "需要允许「显示在其他应用上层」才能开启准星",
                         Toast.LENGTH_LONG,
                     ).show()
-                    runCatching {
-                        context.startActivity(
-                            controller.overlayPermissionIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
+                    openOverlayPermission()
                 } else {
                     controller.start(
                         content = preset.content,
@@ -159,4 +259,35 @@ fun HomeRoute(
         onOpenEditor = onOpenEditor,
         onOpenPresets = { onSelectTab(ScTab.Presets) },
     )
+
+    if (showCoach) {
+        ScBottomSheet(onDismissRequest = markCoachSeen, skipPartiallyExpanded = true) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SightCraftSpacing.pad)
+                    .padding(bottom = 18.dp),
+            ) {
+                Text(text = "悬浮小窗使用提示", style = SightCraftType.h2, color = colors.ink)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "拖动悬浮小窗可移动，点击可快速开关",
+                    style = SightCraftType.label,
+                    color = colors.ink,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "长按悬浮小窗可打开快捷菜单（切换预设、位置调整、显示准星、隐藏小窗）。此提示只显示一次。",
+                    style = SightCraftType.caption,
+                    color = colors.muted,
+                )
+                Spacer(Modifier.height(16.dp))
+                ScButton(
+                    text = "知道了",
+                    onClick = markCoachSeen,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
 }

@@ -13,7 +13,9 @@
         - W6（M3-05 导入准星码）按 PRD 6.3 / D2 新增第 5 项权限：
           · CAMERA：仅「扫码导入」时按需运行时申请（用户点「扫码」才请求，拒绝后仍可用粘贴 / 相册识别）；
             不声明存储 / 媒体权限（相册走系统 Photo Picker），不引入 CameraX 等新 SDK（平台 Camera API）。
-        - 后续仅允许按 PRD 6.3 回写版继续新增：REQUEST_IGNORE_BATTERY_OPTIMIZATIONS（电池优化白名单引导，M2/M4）。
+        - W7（M4-02 权限与保活页）按 PRD 6.3 新增第 6 项权限：
+          · REQUEST_IGNORE_BATTERY_OPTIMIZATIONS：仅在「权限与保活自检」页由用户点开关时请求加入电池优化白名单
+            （可选、不强制、不循环弹窗，FR-05-04）；只申请忽略电池优化，不申请网络 / 后台定位等任何额外能力。
         任何新增权限或 SDK 需产品 + 研发负责人双签，并同步更新 PRD 6.3 权限表、隐私政策与 AC-10。
         服务声明（OverlayService，exported=false，foregroundServiceType=specialUse + PROPERTY_SPECIAL_USE_FGS_SUBTYPE）
         位于 :core:overlay 的 AndroidManifest.xml，由 Manifest 合并进入本包。
@@ -27,6 +29,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- M3-05 / D2：仅扫码导入时按需申请；非必需硬件特性，不限制安装 -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- W7 / M4-02：仅「权限与保活自检」页电池优化开关触发（PRD 6.3，可选） -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <uses-feature
         android:name="android.hardware.camera"

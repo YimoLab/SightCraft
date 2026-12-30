@@ -47,6 +47,15 @@ object Analytics {
     /** M3-05 导入准星码：method = paste / scan / album，result = ok / fail。 */
     const val EVENT_CROSSCODE_IMPORT = "crosscode_import"
 
+    /** W7 / M4-01 应用启动：launch_type = cold / warm，first_open = true / false，version = versionName。 */
+    const val EVENT_APP_OPEN = "app_open"
+
+    /** W7 / M4-01 首启引导：step = 1..3，action = view（每屏曝光）/ next / skip。 */
+    const val EVENT_ONBOARDING_STEP = "onboarding_step"
+
+    /** W7 / M4-02 权限结果：permission = overlay / battery / notification，granted = true / false（从系统权限页返回时记录）。 */
+    const val EVENT_PERMISSION_GRANT_RESULT = "permission_grant_result"
+
     const val METHOD_COPY = "copy"
     const val METHOD_QR = "qr"
     const val METHOD_SHARE = "share"
@@ -57,4 +66,20 @@ object Analytics {
     const val PARAM_RESULT = "result"
     const val RESULT_OK = "ok"
     const val RESULT_FAIL = "fail"
+
+    const val PARAM_LAUNCH_TYPE = "launch_type"
+    const val LAUNCH_COLD = "cold"
+    const val LAUNCH_WARM = "warm"
+    const val PARAM_FIRST_OPEN = "first_open"
+    const val PARAM_VERSION = "version"
+    const val PARAM_STEP = "step"
+    const val PARAM_ACTION = "action"
+    const val ACTION_VIEW = "view"
+    const val ACTION_NEXT = "next"
+    const val ACTION_SKIP = "skip"
+    const val PARAM_PERMISSION = "permission"
+    const val PARAM_GRANTED = "granted"
+    const val PERMISSION_OVERLAY = "overlay"
+    const val PERMISSION_BATTERY = "battery"
+    const val PERMISSION_NOTIFICATION = "notification"
 }

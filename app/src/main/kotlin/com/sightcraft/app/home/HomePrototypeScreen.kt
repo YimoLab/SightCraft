@@ -1,5 +1,6 @@
 package com.sightcraft.app.home
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,10 +63,16 @@ data class HomeUiState(
     val presets: List<HomePreset> = RecommendedHomePresets,
 )
 
-/** 首页顶部提示横幅内容（W6 / M2-03：通知栏入口不可用时的恢复提示）。 */
+/** 首页顶部提示横幅类型：通知栏入口不可用（W6 / M2-03）、悬浮窗权限被回收 / 服务已停止（W7 / M4-03）。 */
+enum class HomeNoticeKind { NotificationAccess, OverlayPermission, ServiceStopped }
+
+/** 首页顶部提示横幅内容（标题 + 说明 + 右侧动作文案与图标）。 */
 data class HomeNotice(
+    val kind: HomeNoticeKind,
     val title: String,
     val detail: String,
+    val actionText: String,
+    @DrawableRes val icon: Int,
 )
 
 /**
@@ -81,8 +88,8 @@ data class HomeNotice(
 fun HomeContent(
     state: HomeUiState,
     modifier: Modifier = Modifier,
-    notificationNotice: HomeNotice? = null,
-    onOpenNotificationSettings: () -> Unit = {},
+    notices: List<HomeNotice> = emptyList(),
+    onNoticeClick: (HomeNotice) -> Unit = {},
     onToggleRunning: (Boolean) -> Unit = {},
     onSelectPreset: (Int) -> Unit = {},
     onSelectTab: (ScTab) -> Unit = {},
@@ -124,9 +131,9 @@ fun HomeContent(
                     .padding(horizontal = SightCraftSpacing.pad)
                     .padding(top = 2.dp, bottom = 20.dp),
             ) {
-                notificationNotice?.let { notice ->
-                    NotificationNoticeBanner(notice = notice, onClick = onOpenNotificationSettings)
-                    Spacer(Modifier.height(12.dp))
+                notices.forEach { notice ->
+                    HomeNoticeBanner(notice = notice, onClick = { onNoticeClick(notice) })
+                    Spacer(Modifier.height(10.dp))
                 }
                 HeroCard(
                     preset = preset,
@@ -422,15 +429,16 @@ private fun ReadoutCell(
 }
 
 // ---------------------------------------------------------------------------------------------
-// 通知栏恢复提示横幅（W6 / M2-03）
+// 顶部恢复提示横幅（W6 / M2-03、W7 / M4-03）
 // ---------------------------------------------------------------------------------------------
 
 /**
- * 通知栏入口不可用时的恢复提示（Android 13+ 拒绝通知权限或渠道被关闭）：
- * 服务本身照常运行，横幅说明原因并提供前往系统通知设置的入口（PRD FR-02-05）。
+ * 首页顶部恢复提示横幅：
+ * - 通知栏入口不可用（Android 13+ 拒绝通知权限或渠道被关闭，W6 / M2-03）：服务本身照常运行，横幅说明原因并提供前往系统通知设置的入口；
+ * - 悬浮窗权限被回收 / 准星服务已停止（W7 / M4-03，PRD FR-05-02）：横幅提供重新授权或「一键恢复」（重新应用当前预设并启动服务）。
  */
 @Composable
-private fun NotificationNoticeBanner(notice: HomeNotice, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HomeNoticeBanner(notice: HomeNotice, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = SightCraftTheme.colors
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -450,7 +458,7 @@ private fun NotificationNoticeBanner(notice: HomeNotice, onClick: () -> Unit, mo
             contentAlignment = Alignment.Center,
         ) {
             ScIcon(
-                icon = SightCraftIcons.Bell,
+                icon = notice.icon,
                 contentDescription = null,
                 tint = colors.warn,
                 size = 18.dp,
@@ -476,7 +484,7 @@ private fun NotificationNoticeBanner(notice: HomeNotice, onClick: () -> Unit, mo
         }
         Spacer(Modifier.width(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "去开启", style = SightCraftType.sectionLink, color = colors.accent, maxLines = 1)
+            Text(text = notice.actionText, style = SightCraftType.sectionLink, color = colors.accent, maxLines = 1)
             ScIcon(
                 icon = SightCraftIcons.ChevronRight,
                 contentDescription = null,
