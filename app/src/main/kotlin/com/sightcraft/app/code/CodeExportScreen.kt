@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -357,7 +356,6 @@ private fun SegmentedTabs(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
             .background(colors.surface, outerShape)
             .border(1.dp, colors.line, outerShape)
             .padding(4.dp),
@@ -366,9 +364,13 @@ private fun SegmentedTabs(selected: Int, onSelect: (Int) -> Unit) {
         listOf("导出分享", "导入准星码").forEachIndexed { index, label ->
             val active = index == selected
             Box(
+                // 视觉高度 44dp（design/code.html `.seg2 button`）；minimumInteractiveComponentSize 在最外层，
+                // 把节点热区扩到 48dp 并居中 44dp 视觉层——固定 .height(44.dp) 必须跟在它后面，
+                // 否则背景/描边只按文字高度绘制（W10 曾误换为此处无固定高度，导致选中胶囊变细条）。
                 modifier = Modifier
                     .weight(1f)
-                    .minimumInteractiveComponentSize() // 分段 Tab 触控热区 ≥48dp（M5-05）
+                    .minimumInteractiveComponentSize()
+                    .height(44.dp)
                     .clip(innerShape)
                     .background(if (active) colors.brandSoft else Color.Transparent)
                     .border(1.dp, if (active) colors.brandLine else Color.Transparent, innerShape)
