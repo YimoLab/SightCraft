@@ -15,6 +15,8 @@ import com.sightcraft.core.overlay.OverlayPresetFeed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -32,7 +34,9 @@ import kotlinx.coroutines.launch
  * 3. 小窗菜单动作事件 → 写回 DataStore（`OverlayState.enabled / activePresetId / ballVisible`，M2-02）；
  * 4. 位置调整 / 小窗拖动提交 → 写回 `OverlayState.offsetXRatio / offsetYRatio / ballX / ballY`（M1-05 / M2-01，W5 起改为进程级，不再只在首页组合期生效）；
  * 5. 预设资料（我的预设 + 当前生效预设名）→ 推送给运行中的悬浮服务（M2-02 菜单 / M2-03 通知栏共用，`OverlayPresetFeed`）；
- * 6. 操作反馈振动开关（`AppSettings.hapticsEnabled`，M2-04）与常驻通知快捷控制开关（`AppSettings.notificationEnabled`，M5-04）→ 推送给运行中的悬浮服务。
+ * 6. 操作反馈振动开关（`AppSettings.hapticsEnabled`，M2-04）与常驻通知快捷控制开关（`AppSettings.notificationEnabled`，M5-04）→ 推送给运行中的悬浮服务；
+ * 7. 异常恢复提醒通知（M4-04，FR-05-05）：`OverlayState.enabled = true` 但服务未运行（异常停止）时，去抖后弹出
+ *    「准星服务已停止 · 原因码 + 一键重启」通知；服务恢复运行 / 用户主动停止（`enabled = false`）后撤掉。
  *
  * 说明（W7 / M4-03）：W3–W6 在冷启动时把残留的 `OverlayState.enabled` 归位为 false 的对账逻辑已移除——
  * `enabled` 表达「用户希望准星开启」的意图，进程被系统清理 / 强制停止后重开时由首页横幅「准星服务已停止 · 一键恢复」提示恢复（PRD FR-05-02）。
@@ -101,6 +105,22 @@ class AppContainer(context: Context) {
                 }
             }
         }
+        // M4-04：异常恢复提醒通知（FR-05-05）。enabled = true 但服务未运行 = 异常停止（用户主动停止会把 enabled 置 false，
+        // 系统崩溃自重启 / 正常启动时 running 会很快变为 true）→ 600ms 去抖，避免正常停止与进程自重启瞬间误报。
+        appScope.launch {
+            combine(
+                stateRepository.state.map { it.overlay.enabled }.distinctUntilChanged(),
+                overlayController.status.map { it.running }.distinctUntilChanged(),
+            ) { enabled, running -> enabled to running }
+                .collectLatest { (enabled, running) ->
+                    if (running || !enabled) {
+                        overlayController.cancelRecoveryNotification()
+                    } else {
+                        delay(RECOVERY_NOTIFY_DEBOUNCE_MS)
+                        overlayController.showRecoveryNotification(overlayController.lastExit()?.reason)
+                    }
+                }
+        }
         // M2-02：小窗菜单动作结果落盘（服务已即时生效，这里只负责持久化，重启后保持一致）
         appScope.launch {
             overlayController.menuEvents.collect { event ->
@@ -126,5 +146,8 @@ class AppContainer(context: Context) {
     private companion object {
         /** 菜单横向列表最多展示的预设数（免费版自定义上限 3，预留 1 格给 V1 更多入口）。 */
         const val MAX_MENU_PRESETS = 4
+
+        /** 异常停止后弹出恢复通知前的去抖时长（ms）：等待正常停止落盘 / 系统自重启把服务拉起。 */
+        const val RECOVERY_NOTIFY_DEBOUNCE_MS = 600L
     }
 }

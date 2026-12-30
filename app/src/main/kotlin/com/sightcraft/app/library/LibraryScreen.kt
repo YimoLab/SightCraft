@@ -124,7 +124,7 @@ fun LibraryRoute(
     onTabChange: (LibraryTab) -> Unit,
     onSelectTab: (ScTab) -> Unit,
     onOpenCode: (importTab: Boolean) -> Unit,
-    onOpenEditor: () -> Unit,
+    onOpenEditor: (presetId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -198,7 +198,7 @@ fun LibraryRoute(
                     val created = result.value
                     container.presetActions.apply(created)
                     toast("已创建「${created.name}」")
-                    if (openEditor) onOpenEditor()
+                    if (openEditor) onOpenEditor(created.id)
                 }
                 is PresetResult.Failure -> toast(result.error.message)
             }
@@ -214,7 +214,7 @@ fun LibraryRoute(
                     if (openEditorAfter) {
                         container.presetActions.apply(copy)
                         toast("已创建「${copy.name}」")
-                        onOpenEditor()
+                        onOpenEditor(copy.id)
                     } else {
                         toast("已复制为「${copy.name}」")
                     }
@@ -243,7 +243,7 @@ fun LibraryRoute(
                 onEditPreset = { preset ->
                     scope.launch {
                         container.presetActions.apply(preset)
-                        onOpenEditor()
+                        onOpenEditor(preset.id)
                     }
                 },
                 onLongClickPreset = { sheet = LibrarySheet.Actions(it.id) },
@@ -287,7 +287,7 @@ fun LibraryRoute(
                         sheet = null
                         scope.launch {
                             container.presetActions.apply(preset)
-                            onOpenEditor()
+                            onOpenEditor(preset.id)
                         }
                     },
                     onRename = {

@@ -3,12 +3,14 @@ package com.sightcraft.app
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,7 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.lifecycleScope
 import com.sightcraft.app.analytics.Analytics
 import com.sightcraft.app.code.CodeExportRoute
-import com.sightcraft.app.editor.EditorStubScreen
+import com.sightcraft.app.editor.ReticleEditorRoute
 import com.sightcraft.app.home.ComingSoonPages
 import com.sightcraft.app.home.ComingSoonScreen
 import com.sightcraft.app.home.HomeContent
@@ -98,10 +100,22 @@ internal fun AppRoute.toTabOrNull(): ScTab? = when (this) {
  * - 系统返回键：引导页内回到上一屏；权限页回到引导第 3 屏或「我的」；准星码页回到进入它的页面；
  *   编辑页回到进入它的 Tab（首页 / 准星库）；设置 / 快捷控制回「我的」；其余非首页页面回首页。
  * 路由在配置变更（旋转等）时保存恢复。
+ * W9（M5-03 / M4-04）起：
+ * - 编辑页（[ReticleEditorRoute]）为正式编辑器：目标预设 id 由 `editorTarget` 记录（首页当前预设 / 准星库中编辑的预设 /
+ *   新建或复制的预设；小窗菜单「编辑当前准星」为 null = 当前生效预设），返回目标 `editorBackTo`（首页 / 准星库），
+ *   二者随 `onSaveInstanceState` 保存恢复；编辑页「应用并开启」成功后直接回首页；
+ * - 本地数据读取失败回退默认配置时（`StateRepository.storageNotice`）弹一次 Toast 并确认（PRD 6.5 / M4-04）。
  */
 class MainActivity : ComponentActivity() {
 
     private val route = MutableStateFlow(AppRoute.Home)
+
+    /** 编辑页目标预设 id（M5-03）：null = 当前生效预设（小窗菜单「编辑当前准星」进入）；随实例状态保存恢复。 */
+    private val editorTarget = MutableStateFlow<String?>(null)
+
+    /** 编辑页返回目标（首页 / 准星库）；随实例状态保存恢复。 */
+    private val editorBackTo = MutableStateFlow(AppRoute.Home)
+
     private var coldOpenRecorded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,9 +131,19 @@ class MainActivity : ComponentActivity() {
             route.value = savedInstanceState.getString(KEY_ROUTE)
                 ?.let { name -> AppRoute.entries.firstOrNull { it.name == name } }
                 ?: AppRoute.Splash
+            editorTarget.value = savedInstanceState.getString(KEY_EDITOR_TARGET)
+            editorBackTo.value = savedInstanceState.getString(KEY_EDITOR_BACK)
+                ?.let { name -> AppRoute.entries.firstOrNull { it.name == name } }
+                ?: AppRoute.Home
         } else {
             // 冷启动：小窗菜单 / 通知栏的直达路由优先，否则先进启动页（M4-01）
-            route.value = routeFromIntent(intent) ?: AppRoute.Splash
+            val fromIntent = routeFromIntent(intent)
+            if (fromIntent == AppRoute.Editor) {
+                // 小窗菜单「编辑当前准星」：编辑当前生效预设，返回回首页
+                editorTarget.value = null
+                editorBackTo.value = AppRoute.Home
+            }
+            route.value = fromIntent ?: AppRoute.Splash
             recordAppOpen(container, cold = true)
         }
         setContent {
@@ -134,8 +158,17 @@ class MainActivity : ComponentActivity() {
                 // 准星码页的返回目标与初始 Tab：从首页 /「我的」/ 准星库进入时分别记录
                 var codeBackTo by rememberSaveable { mutableStateOf(AppRoute.Home.name) }
                 var codeInitialTab by rememberSaveable { mutableIntStateOf(0) }
-                // 编辑页的返回目标：从首页进入回首页，从准星库进入回准星库
-                var editorBackTo by rememberSaveable { mutableStateOf(AppRoute.Home.name) }
+                // 编辑页（M5-03）：目标预设 id 与返回目标由 Activity 级 StateFlow 持有（支持小窗菜单直达与配置变更恢复）
+                val editorTargetId by editorTarget.collectAsState()
+                val editorBack by editorBackTo.collectAsState()
+                // M4-04 / PRD 6.5：本地数据读取失败已回退默认配置时提示一次（StorageNotice）
+                val storageNotice by container.stateRepository.storageNotice.collectAsState()
+                LaunchedEffect(storageNotice) {
+                    if (storageNotice != null) {
+                        Toast.makeText(this@MainActivity, "本地数据读取失败，已恢复默认配置", Toast.LENGTH_LONG).show()
+                        container.stateRepository.acknowledgeStorageNotice()
+                    }
+                }
                 val onSelectTab: (ScTab) -> Unit = { tab ->
                     if (tab == ScTab.Presets) libraryTabName = LibraryTab.My.name
                     route.value = tab.toRoute()
@@ -159,7 +192,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     route.value = when (current) {
                         AppRoute.Code -> routeByName(codeBackTo)
-                        AppRoute.Editor -> routeByName(editorBackTo)
+                        AppRoute.Editor -> editorBack
                         AppRoute.Settings, AppRoute.QuickControls -> AppRoute.Profile
                         else -> AppRoute.Home
                     }
@@ -205,8 +238,9 @@ class MainActivity : ComponentActivity() {
                             codeInitialTab = 0
                             route.value = AppRoute.Code
                         },
-                        onOpenEditor = {
-                            editorBackTo = AppRoute.Home.name
+                        onOpenEditor = { presetId ->
+                            editorTarget.value = presetId
+                            editorBackTo.value = AppRoute.Home
                             route.value = AppRoute.Editor
                         },
                         onOpenPresets = {
@@ -229,8 +263,9 @@ class MainActivity : ComponentActivity() {
                             codeInitialTab = if (importTab) 1 else 0
                             route.value = AppRoute.Code
                         },
-                        onOpenEditor = {
-                            editorBackTo = AppRoute.Presets.name
+                        onOpenEditor = { presetId ->
+                            editorTarget.value = presetId
+                            editorBackTo.value = AppRoute.Presets
                             route.value = AppRoute.Editor
                         },
                     )
@@ -259,7 +294,8 @@ class MainActivity : ComponentActivity() {
                             libraryTabName = LibraryTab.My.name
                             codeBackTo = AppRoute.Home.name
                             codeInitialTab = 0
-                            editorBackTo = AppRoute.Home.name
+                            editorTarget.value = null
+                            editorBackTo.value = AppRoute.Home
                             route.value = AppRoute.Onboarding
                         },
                     )
@@ -273,9 +309,11 @@ class MainActivity : ComponentActivity() {
                         onBack = { route.value = routeByName(codeBackTo) },
                         initialTab = codeInitialTab,
                     )
-                    AppRoute.Editor -> EditorStubScreen(
+                    AppRoute.Editor -> ReticleEditorRoute(
                         container = container,
-                        onBack = { route.value = routeByName(editorBackTo) },
+                        presetId = editorTargetId,
+                        onBack = { route.value = editorBack },
+                        onApplied = { route.value = AppRoute.Home },
                     )
                     else -> {
                         val tab = current.toTabOrNull() ?: ScTab.Home
@@ -292,13 +330,21 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_ROUTE, route.value.name)
+        outState.putString(KEY_EDITOR_TARGET, editorTarget.value)
+        outState.putString(KEY_EDITOR_BACK, editorBackTo.value.name)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         // singleTop + CLEAR_TOP：悬浮小窗菜单 / 通知栏「编辑当前准星」「打开 App」复用现有实例并切换路由
-        route.value = routeFromIntent(intent) ?: AppRoute.Home
+        val target = routeFromIntent(intent)
+        if (target == AppRoute.Editor) {
+            // 小窗菜单「编辑当前准星」：始终编辑当前生效预设，返回回首页
+            editorTarget.value = null
+            editorBackTo.value = AppRoute.Home
+        }
+        route.value = target ?: AppRoute.Home
         recordAppOpen((application as SightCraftApplication).container, cold = false)
     }
 
@@ -338,6 +384,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_ROUTE = "sightcraft.route"
+        const val KEY_EDITOR_TARGET = "sightcraft.editor.target"
+        const val KEY_EDITOR_BACK = "sightcraft.editor.back"
     }
 }
 

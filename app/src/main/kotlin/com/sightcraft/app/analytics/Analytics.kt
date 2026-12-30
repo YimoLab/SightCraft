@@ -56,6 +56,12 @@ object Analytics {
     /** W7 / M4-02 权限结果：permission = overlay / battery / notification，granted = true / false（从系统权限页返回时记录）。 */
     const val EVENT_PERMISSION_GRANT_RESULT = "permission_grant_result"
 
+    /** M4-04 服务异常退出（崩溃记录器写入）：error_code = OverlayExitReason.code，preset_shape = 形状 wireName。 */
+    const val EVENT_OVERLAY_CRASH = "overlay_crash"
+
+    const val PARAM_ERROR_CODE = "error_code"
+    const val PARAM_PRESET_SHAPE = "preset_shape"
+
     const val METHOD_COPY = "copy"
     const val METHOD_QR = "qr"
     const val METHOD_SHARE = "share"

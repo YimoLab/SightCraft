@@ -35,6 +35,7 @@ import com.sightcraft.core.model.BuiltinTemplates
 import com.sightcraft.core.model.Preset
 import com.sightcraft.core.overlay.BallConfig
 import com.sightcraft.core.overlay.NotificationAccess
+import com.sightcraft.core.overlay.OverlayRecovery
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -53,7 +54,7 @@ import kotlinx.coroutines.launch
  * - 顶部恢复横幅（每次回到前台自动自检，PRD FR-05-02，W7 / M4-03）：
  *   1. 悬浮窗权限被回收（`enabled == true` 或服务仍记着在跑，但 `Settings.canDrawOverlays` 为 false）→「悬浮窗权限已关闭 · 去授权」；
  *   2. 准星服务已停止（`enabled == true` 但服务未运行，如被系统清理 / 强制停止后重开）→「准星服务已停止 · 一键恢复」
- *      （重新应用当前预设并启动服务）；
+ *      （重新应用当前预设并启动服务）；M4-04 起附带异常退出原因码（`原因码 E-xxx · 原因`，无记录按 E-202 推断）；
  *   3. 通知栏入口不可用（W6 / M2-03）→「去开启」跳到本应用通知设置；
  * - 首次开启悬浮层后弹出一次小窗使用提示（`AppSettings.ballCoachSeen`，PRD FR-05-01）：「拖动悬浮小窗可移动，点击可快速开关」；
  * - 底部 5 Tab（W6 / M5-07）：点击 Tab 经 [onSelectTab] 交给 MainActivity 切路由；
@@ -64,7 +65,7 @@ fun HomeRoute(
     container: AppContainer,
     modifier: Modifier = Modifier,
     onOpenCode: () -> Unit = {},
-    onOpenEditor: () -> Unit = {},
+    onOpenEditor: (presetId: String) -> Unit = {},
     onOpenPresets: () -> Unit = {},
     onOpenTemplates: () -> Unit = {},
     onSelectTab: (ScTab) -> Unit = {},
@@ -126,11 +127,13 @@ fun HomeRoute(
             )
         }
         if (overlayEnabled && !overlayStatus.running) {
+            // M4-04：附带异常退出原因码（无记录时按 E-202「服务被系统结束」推断）
+            val exitReason = controller.lastExit()?.reason
             add(
                 HomeNotice(
                     kind = HomeNoticeKind.ServiceStopped,
                     title = "准星服务已停止",
-                    detail = "上次开启的准星已停止运行，点此一键恢复",
+                    detail = OverlayRecovery.describe(exitReason),
                     actionText = "一键恢复",
                     icon = SightCraftIcons.Refresh,
                 ),
@@ -269,7 +272,7 @@ fun HomeRoute(
         onCreatePreset = onOpenPresets,
         onSelectTab = onSelectTab,
         onOpenCode = onOpenCode,
-        onOpenEditor = onOpenEditor,
+        onOpenEditor = { onOpenEditor(activePreset.id) },
         onOpenPresets = onOpenPresets,
         onOpenTemplates = onOpenTemplates,
         onOpenGameLibrary = {

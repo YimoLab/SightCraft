@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.sightcraft.app.AppContainer
+import com.sightcraft.app.permission.PermissionChecks
 import com.sightcraft.core.data.PersistedState
 import com.sightcraft.core.designsystem.component.ScBottomSheet
 import com.sightcraft.core.designsystem.component.ScButton
@@ -75,7 +76,9 @@ private enum class SettingsSheet { Privacy, About, ClearData }
  * - 隐私与关于：隐私政策与权限说明（6 项权限用途 + 不使用的能力 + 撤回同意）、关于（版本号、PRD 11.2 游戏协议提示、
  *   开源组件 ZXing Core）、清除本地数据（危险操作，二级确认：停止悬浮服务 → 重置 `PersistedState` → 清分享缓存 →
  *   重新写入首装模板 → [onDataCleared] 回到首启引导，AC-12）；
- * - 浅色主题 / 外观切换暂未开放（当前恒为深色，后续版本提供）。
+ * - 浅色主题 / 外观切换暂未开放（当前恒为深色，后续版本提供）；
+ * - 悬浮层组内的「电池优化白名单」行（M4-04 / FR-05-04）显示当前是否已忽略电池优化，点击发起系统授权弹窗
+ *   （未加入时）或在已加入时打开系统电池优化列表；不做强制、不循环弹窗。
  */
 @Composable
 fun SettingsRoute(
@@ -99,8 +102,10 @@ fun SettingsRoute(
     val overlay = persisted?.overlay ?: OverlayState()
 
     var notificationAccess by remember { mutableStateOf(controller.notificationAccess()) }
+    var batteryIgnored by remember { mutableStateOf(PermissionChecks.isIgnoringBatteryOptimizations(context)) }
     LifecycleResumeEffect(controller) {
         notificationAccess = controller.notificationAccess()
+        batteryIgnored = PermissionChecks.isIgnoringBatteryOptimizations(context)
         onPauseOrDispose { }
     }
 
@@ -230,6 +235,45 @@ fun SettingsRoute(
                             subtitle = "悬浮小窗 · 准星显隐 · 透明度 · 小窗尺寸",
                             onClick = onOpenQuickControls,
                             divider = true,
+                            trailingChevron = true,
+                        )
+                        // M4-04 电池白名单引导（FR-05-04：可选、不强制、不循环弹窗）：仅在设置内给出状态与入口
+                        SettingsRow(
+                            icon = SightCraftIcons.Battery,
+                            title = "电池优化白名单",
+                            subtitle = if (batteryIgnored) {
+                                "已加入白名单 · 系统清理后台时优先保留准星服务，点此可在系统设置中修改"
+                            } else {
+                                "未加入 · 系统可能在后台清理准星服务，点此加入（可选）"
+                            },
+                            onClick = {
+                                val opened = if (batteryIgnored) {
+                                    runCatching {
+                                        context.startActivity(
+                                            PermissionChecks.batteryOptimizationSettingsIntent()
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }.isSuccess
+                                } else {
+                                    runCatching {
+                                        context.startActivity(
+                                            PermissionChecks.batteryOptimizationRequestIntent(context)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }.isSuccess ||
+                                        runCatching {
+                                            context.startActivity(
+                                                PermissionChecks.batteryOptimizationSettingsIntent()
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                            )
+                                        }.isSuccess
+                                }
+                                if (!opened) {
+                                    toast("无法打开电池优化设置，请手动设置")
+                                }
+                            },
+                            divider = true,
+                            tint = if (batteryIgnored) null else colors.warn,
                             trailingChevron = true,
                         )
                     }
