@@ -381,7 +381,7 @@ context.startActivity(ShareCardStore.shareIntent(context, ShareCardStore.writeSh
 
 详见 `docs/W10_开发记录.md`（单测 192 条：模型 25 / 数据 89（1 条 Windows 跳过）/ overlay 78；`lintDebug` 0 error / 5 warning / 1 hint；6 权限不变、无新增依赖）。**提测版本就绪**；下一步 W11：兼容矩阵回归 + 上架合规自查 + P0 / P1 修复 + 内测分发 → G6（RC 包）。
 
-> 提测后回归修复（2026-12-30，`5791cbc`）：准星码页分段 Tab「导出分享 / 导入准星码」选中胶囊被 W10 热区改错为细条——已恢复为 44dp 视觉胶囊 + 48dp 触控热区（`minimumInteractiveComponentSize()` 外层 + `.height(44.dp)`，与准星库分段一致），详见 `docs/W10_开发记录.md` §8.3；真机安装复测待无线调试重连。
+> 提测后回归修复（2026-12-30，`5791cbc`）：准星码页分段 Tab「导出分享 / 导入准星码」选中胶囊被 W10 热区改错为细条——已恢复为 44dp 视觉胶囊 + 48dp 触控热区（`minimumInteractiveComponentSize()` 外层 + `.height(44.dp)`，与准星库分段一致），详见 `docs/W10_开发记录.md` §8.3；已真机复测（1.0 / 1.3 倍字号截图 `build/w10_fix2_*.png`，热区 532×144 不变）并再次清理设备回全新安装态。
 
 ## W9 进度（2026-12-30）
 
