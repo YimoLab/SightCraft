@@ -15,6 +15,7 @@
 | W4 开发记录 | `docs/W4_开发记录.md` | M1-05 位置调整、M2-01 悬浮小窗、M3-01 预设仓库、M3-06 草稿的规则与真机验证记录 |
 | W5 开发记录 | `docs/W5_开发记录.md` | M3-02 内置模板首装、M2-02 悬浮小窗菜单、M3-04 准星码导出页、M3-07 分享卡片、埋点；G3 真机验证记录与遗留 |
 | W6 开发记录 | `docs/W6_开发记录.md` | M2-03 通知栏控制（开关 / 下一套 / 打开 App）、M2-04 操作反馈、M3-05 导入准星码（粘贴 / 扫码 / 相册 / 预览）、M5-07 5 Tab 占位页；CAMERA 权限（D2）、真机验证记录与遗留 |
+| W7 开发记录 | `docs/W7_开发记录.md` | M4-01 启动页 + 首启引导 3 屏、M4-02 权限与保活页（服务心跳）、M4-03 回前台自检与首页「一键恢复」横幅、M5-04 我的页起步；`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 权限、G4 真机验证记录与遗留 |
 | M0-01 PoC 结论 | `docs/M0-01_PoC结论报告.md` | 5 项 PoC 结论与小米机实测记录 |
 
 冲突裁决：视觉 / 文案 / 交互以 `design/` + `tokens.css` 为准；版本归属（MVP / V1 / V2）以 PRD v1.1 + 计划 v1.2 为准。
@@ -23,11 +24,11 @@
 
 | 模块 | 类型 | 职责 | 对应任务 |
 |---|---|---|---|
-| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、路由（首页 / 准星库 / 训练 / 工具 / 我的 / 准星码 / 编辑当前准星）；首页原型（`home/`，W3 起由 `HomeRoute` 开关 / 快捷预设驱动真实悬浮准星，W4 起落盘位置与小窗配置，W5 起快捷预设来自 `PresetRepository`，W6 起接入通知权限横幅与底部 5 Tab 占位页 `ComingSoonScreen`）；`overlay/` 映射与进程级提交落盘；`presets/` 预设应用动作；`code/` 准星码导出页（M3-04）与导入页（M3-05：粘贴 / 扫码 `QrScanner` / 相册识别 `ImportImageDecoder` / 解析预览）；`share/` 分享卡片渲染与保存 / 分享（M3-07）；`editor/` 编辑过渡页；`analytics/` 内存 + 日志埋点；debug 专属 G2 / W4 验证面板（`src/debug`） | M0-02、M0-03、M1-02 ~ M1-05、M2-01 ~ M2-04、M3-01、M3-02、M3-04 ~ M3-07、M5-07 |
+| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、路由（启动页 / 首启引导 / 权限与保活 / 首页 / 准星库 / 训练 / 工具 / 我的 / 准星码 / 编辑当前准星）；首页原型（`home/`，W3 起由 `HomeRoute` 开关 / 快捷预设驱动真实悬浮准星，W4 起落盘位置与小窗配置，W5 起快捷预设来自 `PresetRepository`，W6 起接入通知权限横幅与底部 5 Tab 占位页 `ComingSoonScreen`，W7 起加入悬浮窗权限 / 服务停止横幅与一键恢复、一次性小窗使用提示）；`onboarding/` 启动页与首启引导 3 屏（M4-01）；`permission/` 权限与保活页（M4-02）；`profile/` 我的页起步（M5-04）；`overlay/` 映射与进程级提交落盘；`presets/` 预设应用动作；`code/` 准星码导出页（M3-04）与导入页（M3-05：粘贴 / 扫码 `QrScanner` / 相册识别 `ImportImageDecoder` / 解析预览）；`share/` 分享卡片渲染与保存 / 分享（M3-07）；`editor/` 编辑过渡页；`analytics/` 内存 + 日志埋点；debug 专属 G2 / W4 验证面板（`src/debug`） | M0-02、M0-03、M1-02 ~ M1-05、M2-01 ~ M2-04、M3-01、M3-02、M3-04 ~ M3-07、M4-01 ~ M4-03、M5-04（起步）、M5-07 |
 | `:core:model` | Kotlin/JVM | 领域模型：`Preset` / `ReticleParams` / `ReticleShape`（含 `label`）/ `BallSize` / `PresetDraft` / `OverlayState` / `AppSettings`、取值范围与色板、`BuiltinTemplates`（12 套官方模板 + 3 套首装推荐 + `matchingDescription` 内容匹配描述，M3-02 / W6）（纯 Kotlin，单测最快） | M0-04、M2-01、M3-02、M3-06 |
 | `:core:data` | Android Library | DataStore + kotlinx.serialization：`PersistedState`（含 `seedVersion`）、`StateRepository`、读取失败回退默认并提示；`PresetRepository`（CRUD / 3 套上限 / 排序，M3-01）、`DraftRepository`（M3-06）、`PresetSeeder`（首装幂等写入，M3-02）；`codec`：CrossCode 编解码（M3-03）、`QrCodeEncoder`（ZXing Core 离线生成，M3-04）与 `QrCodeDecoder`（ZXing Core 离线识别，M3-05） | M0-04、M3-01、M3-02、M3-03、M3-04、M3-05、M3-06 |
 | `:core:designsystem` | Android Library (Compose) | `tokens.css` → Compose 深浅色 Theme（颜色 / 字体 / 圆角 / 间距 / 动效）、38+1 个 Vector 图标、`Sc*` 基础组件 15 个（`ScBottomSheet` 支持 `skipPartiallyExpanded`） | M0-03 |
-| `:core:overlay` | Android Library | 悬浮准星引擎：`CrosshairRenderer`（7 形状纯几何 + Canvas，M1-01）、`OverlayWindowLayout`（尺寸 / 居中 / 安全区 / 偏移 / 小窗位置与吸边 / 菜单定位数学）、`CrosshairOverlayView`（含调整模式引导环与触摸）、`FloatingBallView`（M2-01 小窗：三档尺寸 / 锁定徽标 / 静置变淡）、`BallMenuView` + `OverlayMenu`（M2-02 小窗菜单：显示准星开关 / 我的预设即点即换 / 编辑 / 位置调整 / 打开 App / 隐藏小窗 / 归中 / 停止；M2-04 动作振动反馈 + 1.6 秒状态文案；M2-03 `OverlayPresetFeed` 菜单与通知共用）、`OverlayNotification`（M2-03 通知标题 / 正文 / 开关按钮文案 / 下一套预设纯函数）、`OverlayService`（specialUse 前台服务 + 准星窗口 + 小窗窗口 + 菜单窗口 + 常驻通知与三个动作 + 更新管线）、`OverlayController` / `OverlayRuntime` | E1 / E2（W2–W6） |
+| `:core:overlay` | Android Library | 悬浮准星引擎：`CrosshairRenderer`（7 形状纯几何 + Canvas，M1-01）、`OverlayWindowLayout`（尺寸 / 居中 / 安全区 / 偏移 / 小窗位置与吸边 / 菜单定位数学）、`CrosshairOverlayView`（含调整模式引导环与触摸）、`FloatingBallView`（M2-01 小窗：三档尺寸 / 锁定徽标 / 静置变淡）、`BallMenuView` + `OverlayMenu`（M2-02 小窗菜单：显示准星开关 / 我的预设即点即换 / 编辑 / 位置调整 / 打开 App / 隐藏小窗 / 归中 / 停止；M2-04 动作振动反馈 + 1.6 秒状态文案；M2-03 `OverlayPresetFeed` 菜单与通知共用）、`OverlayNotification`（M2-03 通知标题 / 正文 / 开关按钮文案 / 下一套预设纯函数）、`OverlayHeartbeat`（M4-02 服务心跳文案与新鲜度纯函数）、`OverlayService`（specialUse 前台服务 + 准星窗口 + 小窗窗口 + 菜单窗口 + 常驻通知与三个动作 + 更新管线 + 15 秒心跳）、`OverlayController` / `OverlayRuntime` | E1 / E2（W2–W7） |
 | `:feature:editor` | Android Library (Compose) | 准星编辑页 P05 | M5-03（W9） |
 | `:feature:presets` | Android Library (Compose) | 准星库 / 官方模板 P04 | M5-02（W8） |
 | `:tools:poc` | Android Application（PoC 测试包） | M0-01 PoC 实验室（`com.sightcraft.poc`）：悬浮准星、旋转重居中、specialUse 前台服务心跳、触摸穿透计数区、日志；独立包名，**不进入 `:app` 正式包与正式 Manifest** | M0-01 |
@@ -125,7 +126,7 @@ CrosshairRenderer.draw(canvas, geometry, params, centerX = w / 2f, centerY = h /
 
 - `size` = 整体外接尺寸（含描边），彩色层外接半宽 `max(0.5, size/2 − outline)`；`gap` = 中心留空半径占彩色外接半宽的比例；`outline` 由彩色图元外扩（点 +o、环 / 线描边 +2o）；`rotation` 在 `draw` 中生效，`animation` 属 V1 未实现。各形状公式见 `docs/W2_开发记录.md`。
 
-## 悬浮准星服务用法（M1-02 ~ M1-05、M2-01 ~ M2-04，W3–W6）
+## 悬浮准星服务用法（M1-02 ~ M1-05、M2-01 ~ M2-04，W3–W6；心跳 W7）
 
 ```kotlin
 // AppContainer 中持有唯一入口（与 OverlayService 同进程）
@@ -169,9 +170,10 @@ when (controller.notificationAccess()) {
 if (!controller.canDrawOverlays()) startActivity(controller.overlayPermissionIntent())
 ```
 
-- 提交落盘（M1-05 / M2-01，W5 起进程级）：`AppContainer` 启动 `appScope.launchOverlayCommitPersistence(stateRepository, controller)`，观察到 `offsetCommitSeq` / `ballCommitSeq` 变化即把量化后的比例写回 `OverlayState`（`offsetXRatio / offsetYRatio / ballX / ballY`），任意页面与后台均生效；`AppContainer` 另有一次性冷启动对账（`state.first()` 后若 `enabled && !running` 归位 `false`）。
+- 提交落盘（M1-05 / M2-01，W5 起进程级）：`AppContainer` 启动 `appScope.launchOverlayCommitPersistence(stateRepository, controller)`，观察到 `offsetCommitSeq` / `ballCommitSeq` 变化即把量化后的比例写回 `OverlayState`（`offsetXRatio / offsetYRatio / ballX / ballY`），任意页面与后台均生效。W7 起移除原一次性冷启动对账：`OverlayState.enabled` 只表达「用户希望准星开启」的意图，服务被系统清理 / 强制停止后由首页横幅「准星服务已停止 · 一键恢复」提示并重新应用当前预设启动（M4-03 / FR-05-02）。
+- 服务心跳（M4-02，W7）：`OverlayService` 每次 `applyContent` 生效即记一次心跳，并每 15 秒把 `OverlayStatus.lastHeartbeatAtMs` 刷成 `SystemClock.elapsedRealtime()`（`onDestroy` 移除回调）；`OverlayHeartbeat.isFresh(now, last)`（60 秒内为新鲜）/ `label(now, last)`（`无心跳` / `刚刚 · 无异常` / `N 秒前` / `N 分钟前` / `N 小时前`）供「权限与保活自检」页展示。心跳只写进程内 `OverlayStatus`，不落盘、不唤醒。
 - 小窗菜单（M2-02）：`BallMenuView` 自绘 300dp × 318dp 半透明卡片（显示准星开关、横向「我的预设」最多 4 套即点即换、编辑当前准星、位置调整 / 退出位置调整、打开 App、隐藏悬浮小窗、位置调整中显示归中、停止准星）；独立 overlay 窗口（`FLAG_NOT_FOCUSABLE | LAYOUT_IN_SCREEN | HARDWARE_ACCELERATED | WATCH_OUTSIDE_TOUCH`，不抢焦点、点外部继续穿透下层）；`OverlayWindowLayout.menuPosition` 水平对齐小窗中心、优先放小窗上方、放不下翻到下方、夹进安全区；菜单内任意触摸重置 5 秒自动收起；点菜单外空白 = `ACTION_OUTSIDE` 收起（小窗上 300ms 防重开）；拖动小窗（超过触控 slop 且未锁定）开始即收起菜单；旋转时跟随小窗重排；灭屏 / 停止 / 销毁均收起。小窗被隐藏（`ballVisible = false`）后重启服务不再显示，恢复入口待 M5-06 快捷控制页 / M5-04 设置（内部验证可用 `W4DebugActivity` 开关）。
-- `:app` `AppContainer` 的进程级协程：首装写入（`PresetSeeder`）、预设资料推送（`presetRepository.presets` + `state.overlay.activePresetId` + `status.running` false→true 重推 → `controller.setPresetFeed`，菜单与通知栏共用）、操作反馈振动开关推送（`settings.hapticsEnabled` + `status.running` → `controller.setHapticsEnabled`，M2-04）、菜单事件落盘（`enabled / activePresetId / ballVisible`）、提交落盘、冷启动对账。
+- `:app` `AppContainer` 的进程级协程：首装写入（`PresetSeeder`）、预设资料推送（`presetRepository.presets` + `state.overlay.activePresetId` + `status.running` false→true 重推 → `controller.setPresetFeed`，菜单与通知栏共用）、操作反馈振动开关推送（`settings.hapticsEnabled` + `status.running` → `controller.setHapticsEnabled`，M2-04）、菜单事件落盘（`enabled / activePresetId / ballVisible`）、提交落盘。
 - 通知栏控制（M2-03）：常驻通知标题「当前准星名 · 运行中 / 已关闭」、正文随显隐 / 锁屏暂停变化、三个动作（开关 `ACTION_TOGGLE_RETICLE` / 下一套 `ACTION_NEXT_PRESET` / 打开 App）+ 点击通知回 App；动作走 `PendingIntent.getService` 回到 `OverlayService.onStartCommand`，生效后发 `OverlayMenuEvent` 由 App 侧落盘。「开关」= 小窗菜单「显示准星」（不停止服务 / 小窗）；「下一套」在「我的预设」循环（当前为官方模板或不在列表时从第一套开始），与小窗菜单点选共用 `selectPreset`。通知权限被拒（`NotificationAccess.APP_BLOCKED`）或渠道被关（`CHANNEL_BLOCKED`）时服务照常运行，首页 `LifecycleResumeEffect` 刷新并显示横幅「去开启」跳系统通知设置（FR-02-05）。
 - 操作反馈（M2-04）：`BallMenuView` 动作命中时按 `hapticsEnabled` 调 `performHapticFeedback(CONTEXT_CLICK)`（免 `VIBRATE` 权限、遵守系统触感总开关），服务动作生效后在「我的预设」行右侧显示 1.6 秒品牌色状态文案（`已切换 · 名称` / `已显示准星` / `已关闭准星` / `已进入位置调整` / `已退出位置调整` / `已归中`）；通知栏动作以标题 / 按钮文案即时更新作为反馈。
 
@@ -291,23 +293,52 @@ context.startActivity(ShareCardStore.shareIntent(context, ShareCardStore.writeSh
 - **不覆盖现有预设**：新建自定义预设；免费 3 套上限已满（`PresetError.LIMIT_REACHED`）时进入覆盖模式，列出已有自定义预设（官方只读模板不在列表）由用户点选「覆盖此预设」（`PresetRepository.update`）或取消。
 - 副标题 / 描述使用 `BuiltinTemplates.matchingDescription`（内容与模板一致才沿用模板描述，覆盖 / 改名后显示「形状 · 自定义预设」）。
 
-## 导航、占位页与编辑过渡页（W5–W6）
+## 导航、占位页与编辑过渡页（W5–W7）
 
-- `MainActivity` 路由：`AppRoute.Home / Presets / Training / Tools / Profile / Code / Editor`（`MutableStateFlow`，`onSaveInstanceState` 保存，旋转等配置变更后保持当前页）+ `BackHandler`（任意非首页 → 首页）；`MainActivity` 为 `singleTop`，`onNewIntent` / `onCreate` 解析 `OverlayService.EXTRA_OPEN_ROUTE`（`editor` → 编辑当前准星，其它 → 首页），供小窗菜单「编辑当前准星」「打开 App」直达。
-- 底部 5 Tab（M5-07，W6）：`ScTab.toRoute()`；首页 = `HomeRoute`；训练 / 工具 / 准星库 / 我的为 `ComingSoonScreen`（`ComingSoonPages.specFor(tab)`：训练与工具按 D7 标「即将上线 · V1 版本」，准星库与我的为后续迭代占位并提示当前替代入口；占位页结构 = 标题副标题 + 阶段卡 + 功能预告列表 + 说明 + 底部 `ScTabBar`）。首页「快捷预设 · 管理」「精选模板 · 全部 12 套」→ 准星库 Tab。正式页：准星库 M5-02（W8）、我的 M5-04（W7–W8）、首页 M5-01（W8）。
+- `MainActivity` 路由（W7 起 10 项）：`AppRoute.Splash / Onboarding / Permission / Home / Presets / Training / Tools / Profile / Code / Editor`（`MutableStateFlow`，`onSaveInstanceState` 保存，旋转等配置变更后保持当前页）；冷启动 `route = routeFromIntent(intent) ?: AppRoute.Splash`（小窗菜单 / 通知的 `OverlayService.EXTRA_OPEN_ROUTE` 直达仍优先于启动页）；`onNewIntent`（`singleTop`）`route = routeFromIntent(intent) ?: AppRoute.Home` 并记暖启动 `app_open`。
+- 返回键：启动页不拦截；引导页内回到上一屏；权限页由页内 `BackHandler` 回到引导第 3 屏或「我的」；其它非首页页面回首页（准星码页按 `codeBackTo` 回到进入它的页面：首页或「我的」）。
+- 首启判断与引导：`SplashRoute` 停留 1.4 秒或轻触任意处 → 读 `AppSettings.onboardingCompleted` → 已完成进首页，否则进 `OnboardingRoute` 3 屏 → 第 3 屏「开启悬浮层」进 `PermissionRoute(fromOnboarding = true)`。置 `onboardingCompleted = true` 的出口：引导「跳过」、权限页「稍后再说 / 完成」、权限页「开启悬浮层」成功启动服务；清除数据后回到启动页 → 引导（AC-12）。`AppSettings` W7 新增 `onboardingCompleted` / `ballCoachSeen`（默认 false）。
+- 底部 5 Tab（M5-07，W6；W7 起「我的」为正式页）：`ScTab.toRoute()`；首页 = `HomeRoute`；我的 = `ProfileRoute`（`profile/ProfileScreen.kt`：离线玩家卡 + 我的准星套数、Pro 横幅（V2）、偏好与工具（游戏库 / 深色模式 / 快捷控制为 Toast 占位，权限与保活自检 → `PermissionRoute(fromOnboarding = false)`，准星码导入导出 → 准星码页）、更多（模板广场占位）、页脚、`ScTabBar`）；训练 / 工具 / 准星库仍为 `ComingSoonScreen`（`ComingSoonPages.specFor(tab)`：训练与工具按 D7 标「即将上线 · V1 版本」，准星库为后续迭代占位并提示当前替代入口）。首页「快捷预设 · 管理」「精选模板 · 全部 12 套」→ 准星库 Tab。正式页：准星库 M5-02（W8）、首页 M5-01（W8）、我的剩余项 M5-04（W8）。
 - `com.sightcraft.app.editor.EditorStubScreen`：当前准星 1:1 实际大小预览 + 名称 / 描述 / 参数只读摘要 + 位置调整（进入 / 退出）与归中按钮 + 「完整编辑器开发中」说明；正式编辑页在 M5-03（W9）。
+
+## 启动页、首启引导、权限与保活、我的（M4-01 / M4-02 / M4-03 / M5-04，W7）
+
+- **启动页**（`com.sightcraft.app.onboarding.SplashRoute` / `SplashScreen`，`design/splash.html`）：渐变底 + 遮罩网格 + 橙色柔光 + 双向旋转虚线轨道 + 橙色准星标 + 「准星工坊 / SIGHTCRAFT / 把准星，调成你的样子。」；`SPLASH_DURATION_MS = 1_400L` 或轻触任意处 → `onDecided(onboardingCompleted)`。冷启动 `onCreate` 记 `app_open { launch_type = cold, first_open, version }`（每进程一次；旋转重建不重记）。
+- **首启引导 3 屏**（`OnboardingRoute` / `OnboardingScreen`，`design/onboarding*.html`）：第 1 屏 `ObArtA` 准星构成插画；第 2 屏 `ObArtB` 实时可调预览（大小 12–48 dp、粗细 1–8 dp 整数、4 色板，`ReticleCanvas` 122dp，`rememberSaveable`）；第 3 屏 `ObArtC` 悬浮场景（「仅显示准星 · 不读取画面」）。每屏曝光 / 下一步 / 跳过记 `onboarding_step { step, action }`；「跳过」与第 3 屏「稍后再说」→ `onboardingCompleted = true` → 首页；「开启悬浮层」→ 权限与保活页。
+- **权限与保活页**（`com.sightcraft.app.permission.PermissionRoute` / `PermissionScreen` + `PermissionChecks`，`design/permission.html`）：
+  1. 顶部状态卡「悬浮层已就绪 / 悬浮层已暂停」；
+  2. 「核心权限」3 项开关：显示在其他应用上层（只读展示 `canDrawOverlays`，点开关跳系统授权页）、忽略电池优化（`PermissionChecks.isIgnoringBatteryOptimizations`；开 → `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` + `package:`，失败回退电池优化列表；关 → 电池优化列表；**仅用户点开关时触发，无循环弹窗**）、通知权限（Android 13+ 首次点开 → `RequestPermission(POST_NOTIFICATIONS)` 运行时弹窗；其余跳系统通知设置）；
+  3. 「后台保活自检」4 行：前台服务（运行中 / 未运行）、悬浮窗通道（已连接 / 未授权）、最近一次心跳（`OverlayHeartbeat.label` 每秒刷新）、自启动权限（`未设置 · 可选` 常量说明）；「重新检测」约 0.9 秒后给出「检测完成：3 项正常，自启动为可选项 / 悬浮层开关已关闭，请重新打开 / 还有 N 项未开启」；
+  4. 隐私说明卡 + 引导进入时的底部栏「稍后再说 / 开启悬浮层」（已授权直接 `applyAndEnable` 默认预设「红点圈」并回首页；未授权去系统授权页，返回已授权则自动开启）。
+  从系统授权页返回前台（`LifecycleResumeEffect` + `pending`）记 `permission_grant_result { permission = overlay | battery | notification, granted }`。
+- **回前台自检与首页横幅**（`HomeRoute` + `HomePrototypeScreen.HomeNotice`，M4-03）：`LifecycleResumeEffect` 刷新 `canDrawOverlays` / `notificationAccess`；Hero 上方按序显示：悬浮窗权限被回收 →「悬浮窗权限已关闭 · 去授权」；服务已停止（`enabled && !running`）→「准星服务已停止 · 一键恢复」（重新应用当前预设 → 推荐红点圈 → 第一套自定义 → 第一套并 `applyAndEnable`）；通知不可用（W6）→「去开启」。
+- **小窗首次使用提示**（`AppSettings.ballCoachSeen`）：服务首次运行且未看过 → `ScBottomSheet`「悬浮小窗使用提示 / 拖动悬浮小窗可移动，点击可快速开关 / 知道了」，关闭即写 `ballCoachSeen = true`，只显示一次。
+- 埋点（`Analytics`，D8 待拍板；仍仅内存 50 条 + logcat）：`app_open { launch_type = cold | warm, first_open, version }`、`onboarding_step { step = 1..3, action = view | next | skip }`、`permission_grant_result { permission = overlay | battery | notification, granted = true | false }`（W7 新增）。
 
 ## 红线（改代码前先读）
 
 - 不读取 / 注入 / 修改游戏内存、文件、进程；不截屏录屏、不对屏幕画面做图像识别；不模拟点击 / 按键 / 手势；不提供自瞄、透视、压枪宏、无后坐力；不 root / 越狱 / Hook。唯一的图像识别是 M3-05 导入准星码：只处理用户主动粘贴的文本、Photo Picker 选中的图片，或扫码页相机实时取景帧中的 **QR 二维码**，只取准星码文本，不截屏、不常驻相机（扫码页关闭即释放）。
-- 不申请：无障碍服务、设备管理员、MediaProjection、读取应用列表、麦克风、位置、通讯录、短信、通话记录、存储 / 媒体。CAMERA 仅「扫码导入准星码」时按需申请、可拒绝（D2）；相册识别用系统 Photo Picker；操作反馈振动用 `View.performHapticFeedback`（不需要 `VIBRATE`）；扫码用平台 `android.hardware.Camera`（不引入 CameraX）。
-- `app/src/main/AndroidManifest.xml` 当前声明 **5 项**权限：W3（M1-02 / M1-03）按 PRD 6.3 回写版新增的 4 项 `SYSTEM_ALERT_WINDOW`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`（悬浮准星的前台服务与常驻通知）+ W6（M3-05）按 PRD 6.3 / D2 新增 `CAMERA`（仅扫码时按需申请；`uses-feature android.hardware.camera / camera.autofocus` 均 `required=false`）。W5 新增 `androidx.core.content.FileProvider`（`exported=false`，`cache/share/`）与依赖 `com.google.zxing:core:3.4.1`（PRD 8.1 指定，纯 Java / 离线 / 无权限）；W6 无新增依赖。新增权限或 SDK 需产品 + 研发负责人双签，并同步更新 PRD 6.3 权限表、隐私政策与 AC-10（W3 4 项回写待办见 `docs/W3_开发记录.md` §5；zxing-core 与 CAMERA 的双签补记见 `docs/W6_开发记录.md` §9）。服务 `OverlayService` 声明在 `:core:overlay` Manifest（`exported=false`，`foregroundServiceType="specialUse"` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）。
+- 不申请：无障碍服务、设备管理员、MediaProjection、读取应用列表、麦克风、位置、通讯录、短信、通话记录、存储 / 媒体。CAMERA 仅「扫码导入准星码」时按需申请、可拒绝（D2）；相册识别用系统 Photo Picker；操作反馈振动用 `View.performHapticFeedback`（不需要 `VIBRATE`）；扫码用平台 `android.hardware.Camera`（不引入 CameraX）；`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 仅在「权限与保活自检」页由用户点开关时请求加入电池优化白名单（W7，PRD 6.3 可选；不强制、不循环弹窗，不申请网络 / 自启动等任何其它能力）。
+- `app/src/main/AndroidManifest.xml` 当前声明 **6 项**权限：W3（M1-02 / M1-03）按 PRD 6.3 回写版新增的 4 项 `SYSTEM_ALERT_WINDOW`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`（悬浮准星的前台服务与常驻通知）+ W6（M3-05）按 PRD 6.3 / D2 新增 `CAMERA`（仅扫码时按需申请；`uses-feature android.hardware.camera / camera.autofocus` 均 `required=false`）+ W7（M4-02）按 PRD 6.3 新增 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（仅「权限与保活自检」页电池优化开关触发）。W5 新增 `androidx.core.content.FileProvider`（`exported=false`，`cache/share/`）与依赖 `com.google.zxing:core:3.4.1`（PRD 8.1 指定，纯 Java / 离线 / 无权限）；W6、W7 无新增依赖。新增权限或 SDK 需产品 + 研发负责人双签，并同步更新 PRD 6.3 权限表、隐私政策与 AC-10（W3 4 项回写待办见 `docs/W3_开发记录.md` §5；zxing-core 与 CAMERA 的双签补记见 `docs/W6_开发记录.md` §9；`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 见 `docs/W7_开发记录.md` §12）。服务 `OverlayService` 声明在 `:core:overlay` Manifest（`exported=false`，`foregroundServiceType="specialUse"` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）。
 - 说明：debug APK 的 merged manifest 会由 `androidx.core` 自动注入一条 `com.sightcraft.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（应用自签名的 signature 级权限，供 `registerReceiver(RECEIVER_NOT_EXPORTED)` 在 Android 13 以下使用），**不是系统权限、不涉及用户授权**；AC-10 的 Manifest 核查以此口径为准。
 - 全部能力仅限：视觉覆盖（悬浮窗）+ 独立训练（App 内小游戏）+ 本地离线计算与分享。
 
 ## 许可证
 
 本项目为 **YimoLab 的专有财产，保留所有权利**（详见根目录 `LICENSE`）。未经书面许可，不得复制、分发、修改或用于商业用途；仓库公开展示不构成任何许可。
+
+## W7 进度（2026-12-30）
+
+| 任务 | 状态 | 说明 |
+|---|---|---|
+| M4-01 启动页 + 首启引导 3 屏 | ✅ 完成 | `:app` `onboarding/OnboardingScreen.kt`：`SplashRoute` / `SplashScreen`（渐变底 + 遮罩网格 + 双轨旋转 + 准星标；1.4 秒或轻触继续 → 按 `onboardingCompleted` 进首页 / 引导）、`OnboardingRoute` / `OnboardingScreen`（3 屏：准星构成 `ObArtA` / 实时可调预览 `ObArtB`（大小 12–48 dp、粗细 1–8 dp、4 色板）/ 悬浮场景 `ObArtC`；跳过、上一步 / 下一步、第 3 屏「开启悬浮层」）；`AppSettings.onboardingCompleted / ballCoachSeen` + 序列化测试键；首次开启后一次性小窗使用提示（`ScBottomSheet`「悬浮小窗使用提示 / 知道了」）；埋点 `app_open` / `onboarding_step` |
+| M4-02 权限与保活页 | ✅ 完成 | `:app` `permission/PermissionChecks.kt` + `PermissionScreen.kt` `PermissionRoute`（顶部状态卡、核心权限 3 项开关（悬浮窗 / 忽略电池优化 / 通知权限，运行时通知弹窗首次点开关触发）、后台保活自检 4 行（前台服务 / 悬浮窗通道 / 最近一次心跳 / 自启动权限）每秒刷新、重新检测 0.9 秒 + 三态文案、隐私说明、引导进入的底部栏「稍后再说 / 开启悬浮层」及授权返回自动开启默认「红点圈」）；`:core:overlay` `OverlayHeartbeat`（5 条单测）+ `OverlayStatus.lastHeartbeatAtMs` + `OverlayService` 15 秒心跳；Manifest 新增 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（PRD 6.3，可选，仅开关触发）；埋点 `permission_grant_result` |
+| M4-03 回前台自检 + 一键恢复 | ✅ 完成 | `:app` `HomeRoute` `LifecycleResumeEffect` 刷新 `canDrawOverlays` / `notificationAccess`；`HomeNotice` 横幅按序：悬浮窗权限已关闭（去授权）→ 准星服务已停止（一键恢复：重新应用当前预设并启动）→ 通知不可用（W6，去开启）；`AppContainer` 移除冷启动 `enabled` 对账（`enabled` 只表达用户意图） |
+| M5-04 我的 / 设置起步 | ✅ 起步 | `:app` `profile/ProfileScreen.kt` `ProfileRoute`（离线玩家卡 + 我的准星套数、Pro 横幅（V2 占位）、偏好与工具 5 行：游戏库 / 深色模式 / 快捷控制（Toast 占位）、权限与保活自检（实时状态点，→ 权限页）、准星码导入导出（→ 准星码页）、更多（模板广场占位）、页脚、`ScTabBar`）；`ComingSoonScreen` 移除「我的」占位；`MainActivity` `codeBackTo` |
+| 路由与返回键 | ✅ | `AppRoute` 扩为 10 项（新增 `Splash / Onboarding / Permission`）；冷启动先启动页（`EXTRA_OPEN_ROUTE` 直达优先）；引导 / 权限 / 准星码返回目标；旋转恢复保持路由与引导步骤 |
+| 真机验收（W7 / G4） | ✅（小米机） | 全新态走通「启动页 → 引导 3 屏 → 权限与保活页 → 悬浮窗授权 → 自动开启红点圈 → 首页 → 小窗使用提示」；`force-stop` 后重启显示「准星服务已停止 · 一键恢复」并恢复；悬浮窗权限回收横幅；电池优化 / 运行时通知授权与埋点；心跳读数与重新检测；我的页与准星码返回；记录见 `docs/W7_开发记录.md` §11；验证后设备已清理回全新安装态（`pm clear`、悬浮窗 appops 复位、电池白名单未加入、无服务记录） |
+
+详见 `docs/W7_开发记录.md`（单测 172 条：模型 17 / 数据 85（1 条 Windows 跳过）/ overlay 70；真机验证记录、发现并修复的问题与遗留）。下一步 W8：M5-04 我的 / 设置（1.0）、M5-01 正式首页（1.5）、M5-02 准星库（2.0）、M5-06 快捷控制页开始（0.5）。
 
 ## W6 进度（2026-12-29）
 
