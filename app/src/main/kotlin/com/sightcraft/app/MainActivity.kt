@@ -26,10 +26,14 @@ import com.sightcraft.app.home.ComingSoonScreen
 import com.sightcraft.app.home.HomeContent
 import com.sightcraft.app.home.HomeRoute
 import com.sightcraft.app.home.HomeUiState
+import com.sightcraft.app.library.LibraryRoute
+import com.sightcraft.app.library.LibraryTab
 import com.sightcraft.app.onboarding.OnboardingRoute
 import com.sightcraft.app.onboarding.SplashRoute
 import com.sightcraft.app.permission.PermissionRoute
 import com.sightcraft.app.profile.ProfileRoute
+import com.sightcraft.app.quick.QuickControlsRoute
+import com.sightcraft.app.settings.SettingsRoute
 import com.sightcraft.core.designsystem.component.ScTab
 import com.sightcraft.core.designsystem.theme.SightCraftTheme
 import com.sightcraft.core.overlay.OverlayService
@@ -38,12 +42,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * 应用内路由（W5 起手工导航；W6 / M5-07 起接入底部 5 Tab；W7 / M4-01 起接入启动页、首启引导与权限与保活页）：
+ * 应用内路由（W5 起手工导航；W6 / M5-07 起接入底部 5 Tab；W7 / M4-01 起接入启动页、首启引导与权限与保活页；
+ * W8 起接入正式首页、准星库、设置页与快捷控制页）：
  * Splash 启动页 →（首启）Onboarding 3 屏 → Permission 权限与保活页 → Home 首页；
  * Home / Presets / Training / Tools / Profile 为底部 5 Tab 对应页（训练 / 工具按 D7 为「即将上线」占位，
- * 准星库在 W8 交付前占位；我的自 W7 起为正式页），Code 为准星码页，Editor 为编辑当前准星过渡页。
+ * 准星库自 W8 起为正式页，我的自 W7 起为正式页），Settings 设置页（从「我的」齿轮进入），
+ * QuickControls 快捷控制页（从「我的 → 快捷控制」或「设置 → 快捷控制」进入），
+ * Code 为准星码页，Editor 为编辑当前准星过渡页。
  */
-enum class AppRoute { Splash, Onboarding, Permission, Home, Presets, Training, Tools, Profile, Code, Editor }
+enum class AppRoute {
+    Splash, Onboarding, Permission, Home, Presets, Training, Tools, Profile,
+    Settings, QuickControls, Code, Editor,
+}
 
 /** 底部 Tab → 应用路由（M5-07）。 */
 internal fun ScTab.toRoute(): AppRoute = when (this) {
@@ -61,7 +71,9 @@ internal fun AppRoute.toTabOrNull(): ScTab? = when (this) {
     AppRoute.Training -> ScTab.Training
     AppRoute.Tools -> ScTab.Tools
     AppRoute.Profile -> ScTab.Profile
-    AppRoute.Splash, AppRoute.Onboarding, AppRoute.Permission, AppRoute.Code, AppRoute.Editor -> null
+    AppRoute.Splash, AppRoute.Onboarding, AppRoute.Permission,
+    AppRoute.Settings, AppRoute.QuickControls, AppRoute.Code, AppRoute.Editor,
+    -> null
 }
 
 /**
@@ -76,7 +88,15 @@ internal fun AppRoute.toTabOrNull(): ScTab? = when (this) {
  * - 「跳过 / 稍后再说 / 完成 / 开启成功」都会把 `onboardingCompleted` 置为 true（清除数据后回到初始引导，AC-12）；
  * - 「我的」Tab 为正式页（离线玩家卡、Pro 横幅、权限与保活自检入口、准星码入口）；
  * - 埋点 `app_open`（冷 / 暖启动、是否首次打开、版本号；`Analytics` 仅内存 + 日志，D8 未拍板）；
- * - 系统返回键：引导页内回到上一屏；权限页回到引导第 3 屏或「我的」；其余非首页页面回首页。
+ * W8（M5-01 / M5-02 / M5-06 起步 / M5-04）起：
+ * - 「准星库」Tab 为正式页（[LibraryRoute]）：分段「我的预设 / 官方模板」状态 `libraryTab` 在此提升并保存，
+ *   首页「管理 / 新建预设 / 精选模板 / 全部 12 套」与底部 Tab 点击都会先设定分段再切路由；官方模板分段内
+ *   系统返回键先回「我的预设」（由 LibraryRoute 内部 BackHandler 处理）；
+ * - 准星码页支持 `initialTab`：准星库「导入准星码」直达导入 Tab，返回目标记录在 `codeBackTo`（首页 / 我的 / 准星库）；
+ * - 设置页（[SettingsRoute]）与快捷控制页（[QuickControlsRoute]）为二级页面，返回键回「我的」；快捷控制「完成」回首页；
+ * - 「清除本地数据」后重置引导步骤并回到首启引导（AC-12）；
+ * - 系统返回键：引导页内回到上一屏；权限页回到引导第 3 屏或「我的」；准星码页回到进入它的页面；
+ *   编辑页回到进入它的 Tab（首页 / 准星库）；设置 / 快捷控制回「我的」；其余非首页页面回首页。
  * 路由在配置变更（旋转等）时保存恢复。
  */
 class MainActivity : ComponentActivity() {
@@ -108,26 +128,40 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var onboardingStep by rememberSaveable { mutableIntStateOf(0) }
                 var permissionFromOnboarding by rememberSaveable { mutableStateOf(false) }
-                // 准星码页的返回目标：从首页进入回首页，从「我的」进入回「我的」
+                // 准星库分段（我的预设 / 官方模板）：首页入口与底部 Tab 点击均先设定分段再切路由
+                var libraryTabName by rememberSaveable { mutableStateOf(LibraryTab.My.name) }
+                val libraryTab = LibraryTab.entries.firstOrNull { it.name == libraryTabName } ?: LibraryTab.My
+                // 准星码页的返回目标与初始 Tab：从首页 /「我的」/ 准星库进入时分别记录
                 var codeBackTo by rememberSaveable { mutableStateOf(AppRoute.Home.name) }
-                val onSelectTab: (ScTab) -> Unit = { tab -> route.value = tab.toRoute() }
+                var codeInitialTab by rememberSaveable { mutableIntStateOf(0) }
+                // 编辑页的返回目标：从首页进入回首页，从准星库进入回准星库
+                var editorBackTo by rememberSaveable { mutableStateOf(AppRoute.Home.name) }
+                val onSelectTab: (ScTab) -> Unit = { tab ->
+                    if (tab == ScTab.Presets) libraryTabName = LibraryTab.My.name
+                    route.value = tab.toRoute()
+                }
+                val routeByName: (String) -> AppRoute = { name ->
+                    AppRoute.entries.firstOrNull { it.name == name } ?: AppRoute.Home
+                }
                 val markOnboardingCompleted: () -> Unit = {
                     scope.launch {
                         container.stateRepository.updateSettings { it.copy(onboardingCompleted = true) }
                     }
                 }
 
-                // 系统返回键：其余页面回首页（引导页 / 权限页各自处理，启动页交还系统；准星码页回到进入它的页面）
+                // 系统返回键：引导页 / 权限页 / 准星库官方模板分段 / 设置 / 快捷控制各自有内部处理；
+                // 兜底规则——准星码页与编辑页回到进入它们的页面，设置 / 快捷控制回「我的」，其余页面回首页
                 BackHandler(
                     enabled = current != AppRoute.Home &&
                         current != AppRoute.Splash &&
                         current != AppRoute.Onboarding &&
                         current != AppRoute.Permission,
                 ) {
-                    route.value = if (current == AppRoute.Code && codeBackTo == AppRoute.Profile.name) {
-                        AppRoute.Profile
-                    } else {
-                        AppRoute.Home
+                    route.value = when (current) {
+                        AppRoute.Code -> routeByName(codeBackTo)
+                        AppRoute.Editor -> routeByName(editorBackTo)
+                        AppRoute.Settings, AppRoute.QuickControls -> AppRoute.Profile
+                        else -> AppRoute.Home
                     }
                 }
                 BackHandler(enabled = current == AppRoute.Onboarding && onboardingStep > 0) {
@@ -168,10 +202,37 @@ class MainActivity : ComponentActivity() {
                         container = container,
                         onOpenCode = {
                             codeBackTo = AppRoute.Home.name
+                            codeInitialTab = 0
                             route.value = AppRoute.Code
                         },
-                        onOpenEditor = { route.value = AppRoute.Editor },
+                        onOpenEditor = {
+                            editorBackTo = AppRoute.Home.name
+                            route.value = AppRoute.Editor
+                        },
+                        onOpenPresets = {
+                            libraryTabName = LibraryTab.My.name
+                            route.value = AppRoute.Presets
+                        },
+                        onOpenTemplates = {
+                            libraryTabName = LibraryTab.Official.name
+                            route.value = AppRoute.Presets
+                        },
                         onSelectTab = onSelectTab,
+                    )
+                    AppRoute.Presets -> LibraryRoute(
+                        container = container,
+                        tab = libraryTab,
+                        onTabChange = { libraryTabName = it.name },
+                        onSelectTab = onSelectTab,
+                        onOpenCode = { importTab ->
+                            codeBackTo = AppRoute.Presets.name
+                            codeInitialTab = if (importTab) 1 else 0
+                            route.value = AppRoute.Code
+                        },
+                        onOpenEditor = {
+                            editorBackTo = AppRoute.Presets.name
+                            route.value = AppRoute.Editor
+                        },
                     )
                     AppRoute.Profile -> ProfileRoute(
                         container = container,
@@ -181,19 +242,40 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenCode = {
                             codeBackTo = AppRoute.Profile.name
+                            codeInitialTab = 0
                             route.value = AppRoute.Code
                         },
+                        onOpenSettings = { route.value = AppRoute.Settings },
+                        onOpenQuickControls = { route.value = AppRoute.QuickControls },
                         onSelectTab = onSelectTab,
+                    )
+                    AppRoute.Settings -> SettingsRoute(
+                        container = container,
+                        onBack = { route.value = AppRoute.Profile },
+                        onOpenQuickControls = { route.value = AppRoute.QuickControls },
+                        onDataCleared = {
+                            onboardingStep = 0
+                            permissionFromOnboarding = false
+                            libraryTabName = LibraryTab.My.name
+                            codeBackTo = AppRoute.Home.name
+                            codeInitialTab = 0
+                            editorBackTo = AppRoute.Home.name
+                            route.value = AppRoute.Onboarding
+                        },
+                    )
+                    AppRoute.QuickControls -> QuickControlsRoute(
+                        container = container,
+                        onBack = { route.value = AppRoute.Profile },
+                        onDone = { route.value = AppRoute.Home },
                     )
                     AppRoute.Code -> CodeExportRoute(
                         container = container,
-                        onBack = {
-                            route.value = if (codeBackTo == AppRoute.Profile.name) AppRoute.Profile else AppRoute.Home
-                        },
+                        onBack = { route.value = routeByName(codeBackTo) },
+                        initialTab = codeInitialTab,
                     )
                     AppRoute.Editor -> EditorStubScreen(
                         container = container,
-                        onBack = { route.value = AppRoute.Home },
+                        onBack = { route.value = routeByName(editorBackTo) },
                     )
                     else -> {
                         val tab = current.toTabOrNull() ?: ScTab.Home
@@ -259,7 +341,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** 应用主题入口：当前原型恒为深色（PRD 7.3 深色为默认）；`ThemeMode` 接线在 M5 设置页落地。 */
+/** 应用主题入口：恒为深色（PRD 7.3 深色为默认）；浅色主题将在后续版本提供（设置页已预留说明）。 */
 @Composable
 private fun AppTheme(content: @Composable () -> Unit) {
     SightCraftTheme(darkTheme = true, content = content)

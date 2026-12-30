@@ -90,9 +90,16 @@ import kotlinx.coroutines.withContext
  * - 二维码由 [QrCodeEncoder]（ZXing Core）离线生成，不联网、不申请权限；
  * - 埋点 `preset_export`：method = qr / copy / share，result = ok / fail；导入埋点 `crosscode_import` 在 [CodeImportTab]
  *   （[Analytics] 仅内存 + 日志，D8 未拍板）。
+ *
+ * @param initialTab 进入时默认选中的 Tab：0 = 导出分享（默认），1 = 导入准星码（准星库「导入准星码」入口直达，W8）
  */
 @Composable
-fun CodeExportRoute(container: AppContainer, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun CodeExportRoute(
+    container: AppContainer,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    initialTab: Int = 0,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = SightCraftTheme.colors
@@ -106,7 +113,7 @@ fun CodeExportRoute(container: AppContainer, onBack: () -> Unit, modifier: Modif
         container.presetRepository.presets.collect { storedPresets = it }
     }
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     val activeId = persisted?.overlay?.activePresetId
     val myPresets = remember(storedPresets) { storedPresets.filter { !it.isBuiltin } }
     val preset: Preset = remember(storedPresets, activeId) {

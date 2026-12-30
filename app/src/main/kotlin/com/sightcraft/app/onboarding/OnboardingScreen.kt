@@ -355,6 +355,7 @@ private fun SplashMark(modifier: Modifier = Modifier) {
  * - 第 1 屏：准星样式预览（红点圈 + 3 个幽灵样式 + 尺寸/粗细药丸）；
  * - 第 2 屏：可交互调参卡片（大小 12–48dp / 粗细 1–8dp / 4 种颜色，实时预览，默认红点圈）；
  * - 第 3 屏：悬浮层示意（仅显示准星 · 不读取画面），「稍后再说」回首页，「开启悬浮层」进权限与保活页；
+ *   正文下方附 PRD 11.2 游戏协议提示（AC-13：首启与关于页均需出现）；
  * - 「跳过」/「稍后再说」直接把引导标记为已完成（`onSkip`）；埋点 `onboarding_step`：每屏曝光 `view`，前进 `next`，跳过 `skip`。
  */
 @Composable
@@ -482,6 +483,16 @@ private fun OnboardingScreen(
                     color = colors.ink2,
                     modifier = Modifier.widthIn(max = 322.dp),
                 )
+                // PRD 11.2 游戏协议提示（AC-13：首启引导第 3 屏与设置「关于」页均需出现）
+                if (step == 2) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "部分游戏可能对第三方悬浮窗有检测或限制，请遵守所游玩游戏的用户协议；本产品不保证任何游戏内的显示效果。",
+                        style = SightCraftType.captionSm.copy(fontSize = 11.sp, lineHeight = 17.sp),
+                        color = colors.muted,
+                        modifier = Modifier.widthIn(max = 322.dp),
+                    )
+                }
             }
             ObFooter(
                 step = step,

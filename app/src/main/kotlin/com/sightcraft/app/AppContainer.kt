@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * 3. 小窗菜单动作事件 → 写回 DataStore（`OverlayState.enabled / activePresetId / ballVisible`，M2-02）；
  * 4. 位置调整 / 小窗拖动提交 → 写回 `OverlayState.offsetXRatio / offsetYRatio / ballX / ballY`（M1-05 / M2-01，W5 起改为进程级，不再只在首页组合期生效）；
  * 5. 预设资料（我的预设 + 当前生效预设名）→ 推送给运行中的悬浮服务（M2-02 菜单 / M2-03 通知栏共用，`OverlayPresetFeed`）；
- * 6. 操作反馈振动开关（`AppSettings.hapticsEnabled`，M2-04）→ 推送给运行中的悬浮服务。
+ * 6. 操作反馈振动开关（`AppSettings.hapticsEnabled`，M2-04）与常驻通知快捷控制开关（`AppSettings.notificationEnabled`，M5-04）→ 推送给运行中的悬浮服务。
  *
  * 说明（W7 / M4-03）：W3–W6 在冷启动时把残留的 `OverlayState.enabled` 归位为 false 的对账逻辑已移除——
  * `enabled` 表达「用户希望准星开启」的意图，进程被系统清理 / 强制停止后重开时由首页横幅「准星服务已停止 · 一键恢复」提示恢复（PRD FR-05-02）。
@@ -86,13 +86,19 @@ class AppContainer(context: Context) {
                 if (feed.running) overlayController.setPresetFeed(feed.feed)
             }
         }
-        // M2-04：操作反馈振动开关（设置可关）推送给运行中的悬浮服务；服务每次重建后同样重新推送
+        // M2-04 / M5-04：操作反馈振动与常驻通知快捷控制开关（设置页可关）推送给运行中的悬浮服务；服务每次重建后同样重新推送
         appScope.launch {
             combine(
-                stateRepository.state.map { it.settings.hapticsEnabled }.distinctUntilChanged(),
+                stateRepository.state.map { it.settings.hapticsEnabled to it.settings.notificationEnabled }
+                    .distinctUntilChanged(),
                 overlayController.status.map { it.running }.distinctUntilChanged(),
-            ) { enabled, running -> enabled to running }.collect { (enabled, running) ->
-                if (running) overlayController.setHapticsEnabled(enabled)
+            ) { (hapticsEnabled, notificationEnabled), running ->
+                Triple(hapticsEnabled, notificationEnabled, running)
+            }.collect { (hapticsEnabled, notificationEnabled, running) ->
+                if (running) {
+                    overlayController.setHapticsEnabled(hapticsEnabled)
+                    overlayController.setNotificationControlsEnabled(notificationEnabled)
+                }
             }
         }
         // M2-02：小窗菜单动作结果落盘（服务已即时生效，这里只负责持久化，重启后保持一致）

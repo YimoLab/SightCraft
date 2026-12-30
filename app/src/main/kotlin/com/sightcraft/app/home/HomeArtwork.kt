@@ -12,14 +12,17 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 首页原型的装饰性画稿（M0-03）：逐坐标复刻 `design/home.html` 的内联 SVG，
- * 包括品牌标、Hero 光学测试台仪器、精选模板卡片画稿。
- * 这些是设计稿里的「示意插画」，与 [ReticleCanvas]（真实渲染器几何）区分开。
+ * 首页与准星库共用的装饰性画稿（M0-03 起；W8 / M5-01、M5-02 复用）：
+ * 品牌标、Hero 光学测试台仪器参考线、准星卡片画布背景。
+ *
+ * 注意：Hero 测试台中央的准星与精选模板 / 准星库卡片里的准星已改为 [ReticleFitCanvas]（真实渲染器几何，
+ * 即悬浮准星的实际样式），本文件只保留不带准星的「仪器」与「画布」装饰。
  */
 
 /** 品牌标（home.html `.brand__mark`，viewBox 0 0 36 36）。 */
@@ -45,11 +48,11 @@ fun BrandMark(
 }
 
 /**
- * Hero 光学测试台插画（home.html `.hero__stage svg`，viewBox 0 0 224 168）：
- * 参考十字线 + 虚线圆 r64 + 四刻度 + 红点圈（环 r44 / 粗 5.6 / 黑描边 8.5 + 黑底点 r11 / 红点 r8.2 / 高光 r2.2）。
+ * Hero 光学测试台仪器参考线（home.html `.hero__stage svg` 去掉准星后的部分，viewBox 0 0 224 168）：
+ * 参考十字线 + 虚线圆 r64 + 四向刻度。准星本身由 [HeroStage] 用 [ReticleFitCanvas] 实时绘制。
  */
 @Composable
-fun HeroStageIllustration(modifier: Modifier = Modifier) {
+fun HeroStageInstrument(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val k = min(size.width / 224f, size.height / 168f)
         val ox = (size.width - 224f * k) / 2f
@@ -74,33 +77,6 @@ fun HeroStageIllustration(modifier: Modifier = Modifier) {
         drawLine(tick, p(112f, 147f), p(112f, 153f), tickWidth, StrokeCap.Round)
         drawLine(tick, p(43f, 84f), p(49f, 84f), tickWidth, StrokeCap.Round)
         drawLine(tick, p(175f, 84f), p(181f, 84f), tickWidth, StrokeCap.Round)
-
-        // 红色柔光：近似 design 的 drop-shadow(0 0 10px rgba(255,59,48,.65))，用径向渐变描边避免色阶断层
-        val glowRadius = 58f * k
-        drawCircle(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0f to Color.Transparent,
-                    0.72f to Color.Transparent,
-                    0.80f to Color(0x33FF3B30),
-                    0.85f to Color(0x4DFF3B30),
-                    0.91f to Color(0x21FF6A5E),
-                    1f to Color.Transparent,
-                ),
-                center = center,
-                radius = glowRadius,
-            ),
-            radius = glowRadius,
-            center = center,
-            style = Stroke(width = 30f * k),
-        )
-
-        // 红点圈 18dp / 粗 3 / 描边 1（插画比例）
-        drawCircle(Color.Black, radius = 44f * k, center = center, style = Stroke(width = 8.5f * k))
-        drawCircle(Color(0xFFFF3B30), radius = 44f * k, center = center, style = Stroke(width = 5.6f * k))
-        drawCircle(Color.Black, radius = 11f * k, center = center)
-        drawCircle(Color(0xFFFF3B30), radius = 8.2f * k, center = center)
-        drawCircle(Color(0xFFFF8A80).copy(alpha = 0.9f), radius = 2.2f * k, center = center)
     }
 }
 
@@ -138,25 +114,30 @@ fun HeroStageCorners(modifier: Modifier = Modifier) {
 }
 
 /**
- * 精选模板卡片画布背景（home.html `.feat__canvas`）：
- * 径向底 #101D2E → #070C14（75%）+ 22dp 网格（白 4%）+ 径向渐隐遮罩。
+ * 准星卡片画布背景（home `.feat__canvas` / presets `.pcard__canvas` / templates `.tcard__canvas` 同构）：
+ * 径向深蓝底（#101C2D → #080D16 68% → #05080E）+ 网格（白 4.5%）+ 径向渐隐遮罩。
+ *
+ * @param gridStep 网格间距（首页 22dp / 预设卡 22dp / 模板卡 21dp）
  */
-fun Modifier.featCanvasBackdrop(): Modifier = drawBehind {
+fun Modifier.reticleCanvasBackdrop(
+    gridStep: Dp = 22.dp,
+    gridAlpha: Float = 0.045f,
+): Modifier = drawBehind {
     val center = Offset(size.width / 2f, size.height / 2f)
-    val radius = max(size.width * 0.8f, size.height * 0.9f)
+    val radius = max(size.width * 0.82f, size.height * 0.9f)
     drawRect(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
-                0f to Color(0xFF101D2E),
-                0.75f to Color(0xFF070C14),
-                1f to Color(0xFF070C14),
+                0f to Color(0xFF101C2D),
+                0.68f to Color(0xFF080D16),
+                1f to Color(0xFF05080E),
             ),
             center = center,
             radius = radius,
         ),
     )
-    val grid = Color(0x0AFFFFFF)
-    val step = 22.dp.toPx()
+    val grid = Color.White.copy(alpha = gridAlpha)
+    val step = gridStep.toPx()
     val lineWidth = 1.dp.toPx()
     var x = 0f
     while (x <= size.width) {
@@ -174,80 +155,10 @@ fun Modifier.featCanvasBackdrop(): Modifier = drawBehind {
             colorStops = arrayOf(
                 0f to Color.Transparent,
                 0.45f to Color.Transparent,
-                1f to Color(0xFF070C14),
+                1f to Color(0xFF05080E),
             ),
             center = center,
             radius = max(size.width, size.height) * 0.72f,
         ),
     )
-}
-
-/** 精选模板「极光双环」插画（home.html 卡片 1，viewBox 0 0 72 56，青色 #00E5FF）。 */
-@Composable
-fun FeatAuroraArt(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val k = min(size.width / 72f, size.height / 56f)
-        val ox = (size.width - 72f * k) / 2f
-        val oy = (size.height - 56f * k) / 2f
-        fun p(x: Float, y: Float) = Offset(ox + x * k, oy + y * k)
-        val center = p(36f, 28f)
-        val cyan = Color(0xFF00E5FF)
-        val black = Color.Black
-        val armPairs = listOf(
-            p(36f, 4f) to p(36f, 13f),
-            p(36f, 43f) to p(36f, 52f),
-            p(12f, 28f) to p(21f, 28f),
-            p(51f, 28f) to p(60f, 28f),
-        )
-        // 青色柔光
-        drawCircle(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(0f to Color(0x4D00E5FF), 0.6f to Color(0x2600E5FF), 1f to Color(0x0000E5FF)),
-                center = center,
-                radius = 30f * k,
-            ),
-            radius = 30f * k,
-            center = center,
-        )
-        drawCircle(black, radius = 15f * k, center = center, style = Stroke(width = 5f * k))
-        drawCircle(cyan, radius = 15f * k, center = center, style = Stroke(width = 2.6f * k))
-        armPairs.forEach { (start, end) -> drawLine(black, start, end, 4f * k, StrokeCap.Round) }
-        armPairs.forEach { (start, end) -> drawLine(cyan, start, end, 2.2f * k, StrokeCap.Round) }
-        drawCircle(cyan, radius = 2f * k, center = center)
-    }
-}
-
-/** 精选模板「夜航四角」插画（home.html 卡片 2，viewBox 0 0 72 56，白色，路径带 translate(0 4)）。 */
-@Composable
-fun FeatCornerArt(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val k = min(size.width / 72f, size.height / 56f)
-        val ox = (size.width - 72f * k) / 2f
-        val oy = (size.height - 56f * k) / 2f
-        fun p(x: Float, y: Float) = Offset(ox + x * k, oy + y * k)
-        val white = Color.White
-        val strokeWidth = 2.4f * k
-        drawCircle(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(0f to Color(0x24FFFFFF), 1f to Color(0x00FFFFFF)),
-                center = p(36f, 30f),
-                radius = 30f * k,
-            ),
-            radius = 30f * k,
-            center = p(36f, 30f),
-        )
-        // 8 段角括号（设计稿路径 + translate(0 4)）
-        val segments = listOf(
-            p(20f, 26f) to p(32f, 26f),
-            p(20f, 26f) to p(20f, 34f),
-            p(52f, 26f) to p(40f, 26f),
-            p(52f, 26f) to p(52f, 34f),
-            p(20f, 38f) to p(32f, 38f),
-            p(20f, 38f) to p(20f, 30f),
-            p(52f, 38f) to p(40f, 38f),
-            p(52f, 38f) to p(52f, 30f),
-        )
-        segments.forEach { (start, end) -> drawLine(white, start, end, strokeWidth, StrokeCap.Round) }
-        drawCircle(white, radius = 1.6f * k, center = p(36f, 30f))
-    }
 }

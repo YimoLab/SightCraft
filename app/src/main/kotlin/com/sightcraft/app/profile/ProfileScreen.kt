@@ -70,14 +70,14 @@ import com.sightcraft.core.designsystem.theme.SightCraftType
 import com.sightcraft.core.model.Preset
 
 /**
- * 「我的」页（W7 / M5-04 起步，design/profile.html）：
+ * 「我的」页（W7 / M5-04 起步，W8 起补齐入口，design/profile.html）：
  *
  * - 本地玩家卡：离线模式、「免费版」徽标；统计中「我的准星」取 `PresetRepository` 里非官方模板的数量（首装 3 套推荐），
  *   累计训练 / 专注时长在 V1 训练模块上线前恒为 0；
  * - SightCraft Pro 横幅：V2 会员能力，点击提示后续开放；
- * - 偏好与工具：游戏库（V1）、深色模式（外观接线在 W8 设置页，当前恒为深色）、快捷控制（V1 设置页）、
- *   权限与保活自检（→ [onOpenPermission]，状态随「显示在其他应用上层」授权变化：正常 / 待处理）、
- *   准星码导入导出（→ [onOpenCode]）；
+ * - 偏好与工具：右上角齿轮 → 设置页（[onOpenSettings]）；游戏库（V1）、深色模式（浅色主题后续版本提供，当前恒为深色）、
+ *   快捷控制（→ [onOpenQuickControls]）、权限与保活自检（→ [onOpenPermission]，状态随「显示在其他应用上层」授权变化：
+ *   正常 / 待处理）、准星码导入导出（→ [onOpenCode]）；
  * - 更多：模板广场（V1）；
  * - 底部 5 Tab（当前高亮「我的」）。
  */
@@ -86,6 +86,8 @@ fun ProfileRoute(
     container: AppContainer,
     onOpenPermission: () -> Unit,
     onOpenCode: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenQuickControls: () -> Unit,
     onSelectTab: (ScTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -149,7 +151,7 @@ fun ProfileRoute(
                 ScIconButton(
                     icon = SightCraftIcons.Settings,
                     contentDescription = "设置",
-                    onClick = { toast("设置将在后续版本提供") },
+                    onClick = onOpenSettings,
                     variant = ScIconButtonVariant.Glass,
                 )
             }
@@ -187,7 +189,7 @@ fun ProfileRoute(
                         ) {
                             ScSwitch(
                                 checked = true,
-                                onCheckedChange = { toast("浅色主题将在后续设置页提供") },
+                                onCheckedChange = { toast("浅色主题将在后续版本提供") },
                                 small = true,
                             )
                         }
@@ -195,7 +197,7 @@ fun ProfileRoute(
                             icon = SightCraftIcons.Adjustments,
                             title = "快捷控制",
                             subtitle = "悬浮球 · 通知栏 · 触感反馈",
-                            onClick = { toast("快捷控制设置将在后续版本提供") },
+                            onClick = onOpenQuickControls,
                             divider = true,
                         ) {
                             ProfileChevron()

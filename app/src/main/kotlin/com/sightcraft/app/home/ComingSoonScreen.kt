@@ -62,7 +62,7 @@ data class ComingSoonSpec(
 /**
  * 底部 5 Tab 中尚未交付的页面占位（M5-07，D7，PRD 4.3）：
  * - 训练 / 工具：MVP 阶段显示「即将上线」占位（含功能预告与 V1 上线说明，按 design/training.html 与 converter.html 内容整理），V1 替换为正式页；
- * - 准星库 / 我的：MVP 功能但在后续迭代（W7–W8）交付，W6 先占位并提示当前可用的替代入口。
+ * - 准星库 / 我的：已分别由 W8（library/LibraryScreen.kt）与 W7（profile/ProfileScreen.kt）的正式页替代，不再走本占位页。
  *
  * 页面结构与设计稿一致：顶部大标题 + 副标题 → 可滚动内容 → 底部 5 Tab（当前 Tab 高亮）。
  */
@@ -249,11 +249,10 @@ private fun FeatureRow(feature: ComingSoonFeature, showDivider: Boolean) {
     }
 }
 
-/** 5 个 Tab 的占位页配置（首页不占位；训练 / 工具按 D7 显示 V1 上线说明，准星库 / 我的为后续迭代占位）。 */
+/** 5 个 Tab 的占位页配置（首页不占位；训练 / 工具按 D7 显示 V1 上线说明；准星库 / 我的为正式页，这里仅保留空配置）。 */
 object ComingSoonPages {
 
     private const val V1_STAGE = "即将上线 · V1 版本"
-    private const val NEXT_STAGE = "即将上线 · 后续版本"
 
     fun specFor(tab: ScTab): ComingSoonSpec = when (tab) {
         ScTab.Training -> ComingSoonSpec(
@@ -287,23 +286,9 @@ object ComingSoonPages {
             footnote = "工具页随 V1 版本上线，届时本页替换为灵敏度换算器（design/converter.html）。",
         )
 
-        ScTab.Presets -> ComingSoonSpec(
-            tab = ScTab.Presets,
-            title = "准星库",
-            subtitle = "手游、端游的准星，都收在这里。",
-            stage = NEXT_STAGE,
-            intro = "预设管理与官方模板浏览正在开发中；当前可先用首页快捷预设、小窗菜单和准星码导入 / 导出。",
-            features = listOf(
-                ComingSoonFeature(SightCraftIcons.Reticle, "我的预设 / 官方模板", "12 套官方模板按平台与玩法筛选", "MVP"),
-                ComingSoonFeature(SightCraftIcons.Plus, "新建 / 复制 / 删除", "免费 3 套自定义预设，Pro 不限", "MVP"),
-                ComingSoonFeature(SightCraftIcons.Upload, "拖动排序", "长按拖动，按使用习惯排列", "MVP"),
-                ComingSoonFeature(SightCraftIcons.Check, "一键应用", "应用 / 应用并开启，实时同步悬浮准星", "MVP"),
-            ),
-            footnote = "本页为占位页：准星库（M5-02）在 W8 交付后替换。当前可从首页「快捷预设 · 管理」或准星码页导入 / 导出预设。",
-        )
-
-        // W7 起「我的」由正式页（profile/ProfileScreen.kt）承载；首页不占位。保留空配置仅为 when 穷尽
-        ScTab.Profile, ScTab.Home -> ComingSoonSpec(
+        // 首页不占位；「准星库」自 W8 起由 library/LibraryScreen.kt 承载，「我的」自 W7 起由 profile/ProfileScreen.kt 承载。
+        // 保留空配置仅为 when 穷尽
+        ScTab.Profile, ScTab.Home, ScTab.Presets -> ComingSoonSpec(
             tab = tab,
             title = "",
             subtitle = "",

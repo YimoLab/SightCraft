@@ -22,27 +22,33 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sightcraft.app.presets.toScPlatform
 import com.sightcraft.core.designsystem.component.ScBadge
 import com.sightcraft.core.designsystem.component.ScBadgeTone
 import com.sightcraft.core.designsystem.component.ScCard
 import com.sightcraft.core.designsystem.component.ScIcon
 import com.sightcraft.core.designsystem.component.ScIconButton
 import com.sightcraft.core.designsystem.component.ScIconButtonVariant
-import com.sightcraft.core.designsystem.component.ScPlatform
 import com.sightcraft.core.designsystem.component.ScPlatformTag
 import com.sightcraft.core.designsystem.component.ScSectionHeader
 import com.sightcraft.core.designsystem.component.ScStatusDot
@@ -53,7 +59,10 @@ import com.sightcraft.core.designsystem.icon.SightCraftIcons
 import com.sightcraft.core.designsystem.theme.SightCraftSpacing
 import com.sightcraft.core.designsystem.theme.SightCraftTheme
 import com.sightcraft.core.designsystem.theme.SightCraftType
+import com.sightcraft.core.model.BuiltinTemplate
+import com.sightcraft.core.model.BuiltinTemplates
 import com.sightcraft.core.model.ReticleParams
+import com.sightcraft.core.overlay.CrosshairRenderer
 
 /** 首页 UI 状态（由 [HomeRoute] 注入；预览与截图用默认值）。 */
 data class HomeUiState(
@@ -61,6 +70,8 @@ data class HomeUiState(
     val selectedPresetIndex: Int = 0,
     val activeTab: ScTab = ScTab.Home,
     val presets: List<HomePreset> = RecommendedHomePresets,
+    /** 当前生效预设（`OverlayState.activePresetId` 对应项，可为官方模板）；为 null 时回退 [presets] 中选中项。 */
+    val activePreset: HomePreset? = null,
 )
 
 /** 首页顶部提示横幅类型：通知栏入口不可用（W6 / M2-03）、悬浮窗权限被回收 / 服务已停止（W7 / M4-03）。 */
@@ -75,14 +86,29 @@ data class HomeNotice(
     @DrawableRes val icon: Int,
 )
 
+/** 首页「精选模板」卡片的展示配置（模板本体来自 [BuiltinTemplates.official]，运营角标与使用人数为设计稿文案）。 */
+private data class FeaturedTemplateConfig(
+    val templateId: String,
+    val badge: String,
+    val badgeTone: ScBadgeTone,
+    val by: String,
+)
+
+private val FeaturedTemplates: List<FeaturedTemplateConfig> = listOf(
+    FeaturedTemplateConfig("builtin-aurora-double-ring", "编辑精选", ScBadgeTone.Brand, "@北城 · 6.2k 使用"),
+    FeaturedTemplateConfig("builtin-night-corner", "PRO", ScBadgeTone.Warn, "@Kite · 3.8k 使用"),
+)
+
 /**
- * 首页内容（M0-03 原型，W2 → W3 接入真实悬浮准星控制）：按 `design/home.html` 的视觉稿用 Compose 复刻。
+ * 首页（M5-01 正式首页，W8；design/home.html → Compose；M0-03 原型 / W3 接入悬浮准星控制 / W5 接数据层）：
  *
- * - 结构：顶部品牌栏 →（可选）通知栏恢复提示横幅 → 当前准星 Hero（光学测试台 + 读数）→ 快捷预设 3 格 → 精选模板 2 卡 → 底部 5 Tab；
- * - 快捷预设三格由真实渲染器几何绘制（[ReticleCanvas] ← [com.sightcraft.core.overlay.CrosshairRenderer]），
- *   Hero 测试台与精选模板画稿是设计稿中的示意插画（[HomeArtwork] 按原 SVG 坐标复刻）；
- * - 交互由 [HomeRoute] 驱动：Hero 开关启停悬浮准星服务，点击快捷预设切换当前预设并实时作用于悬浮准星；
- *   本组件只做无状态渲染，便于预览与测试。
+ * - 结构：顶部品牌栏 →（可选）提示横幅 → 当前准星 Hero（光学测试台 + 读数）→ 快捷预设 3 格 → 精选模板 2 卡 → 底部 5 Tab；
+ * - Hero 测试台中央的准星改为 [ReticleFitCanvas] 按当前预设（含官方模板）的真实参数实时绘制，仪器参考线见 [HeroStageInstrument]；
+ * - 快捷预设 = 「我的预设」（自定义预设，最多 3 格；不足 3 格时补「新建预设」入口，点按进入准星库）；
+ * - 精选模板 = [BuiltinTemplates.official] 中两套主打模板（极光双环 / 夜航四角），预览同样用真实几何绘制；
+ *   点卡片或「全部 12 套」进入准星库「官方模板」Tab，「管理」进入准星库「我的预设」Tab；
+ * - 游戏胶囊「和平精英 · 手游」为 V1 游戏库入口占位，点击给出提示；
+ * - 本组件无状态渲染，交互由 [HomeRoute] 驱动。
  */
 @Composable
 fun HomeContent(
@@ -92,13 +118,17 @@ fun HomeContent(
     onNoticeClick: (HomeNotice) -> Unit = {},
     onToggleRunning: (Boolean) -> Unit = {},
     onSelectPreset: (Int) -> Unit = {},
+    onCreatePreset: () -> Unit = {},
     onSelectTab: (ScTab) -> Unit = {},
     onOpenCode: () -> Unit = {},
     onOpenEditor: () -> Unit = {},
     onOpenPresets: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
+    onOpenGameLibrary: () -> Unit = {},
 ) {
     val colors = SightCraftTheme.colors
-    val preset = state.presets.getOrNull(state.selectedPresetIndex)
+    val preset = state.activePreset
+        ?: state.presets.getOrNull(state.selectedPresetIndex)
         ?: state.presets.firstOrNull()
         ?: RecommendedHomePresets.first()
 
@@ -140,16 +170,18 @@ fun HomeContent(
                     running = state.running,
                     onRunningChange = onToggleRunning,
                     onEdit = onOpenEditor,
+                    onGameClick = onOpenGameLibrary,
                 )
                 Spacer(Modifier.height(14.dp))
                 QuickPresetsSection(
                     presets = state.presets,
                     selected = state.selectedPresetIndex,
                     onSelect = onSelectPreset,
+                    onCreate = onCreatePreset,
                     onManage = onOpenPresets,
                 )
                 Spacer(Modifier.height(14.dp))
-                FeaturedTemplatesSection(onAll = onOpenPresets)
+                FeaturedTemplatesSection(onAll = onOpenTemplates)
             }
             ScTabBar(active = state.activeTab, onSelect = onSelectTab)
         }
@@ -203,11 +235,15 @@ private fun HeroCard(
     running: Boolean,
     onRunningChange: (Boolean) -> Unit,
     onEdit: () -> Unit,
+    onGameClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = SightCraftTheme.colors
     ScCard(modifier = modifier.fillMaxWidth()) {
-        // .hero::before 红色柔光（260×260，中心 50% / 46%，rgba(255,59,48,.13) → 透明 66%）
+        // .hero::before 柔光（260×260，中心 50% / 46%，颜色跟随当前准星主色，约 13% 透明度 → 透明 66%）
+        val glowColor = remember(preset.params.color) {
+            Color(CrosshairRenderer.colorArgb(preset.params.color, ReticleParams.DEFAULT_COLOR))
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -215,8 +251,8 @@ private fun HeroCard(
                     drawRect(
                         brush = Brush.radialGradient(
                             colorStops = arrayOf(
-                                0f to Color(0x21FF3B30),
-                                0.66f to Color(0x00FF3B30),
+                                0f to glowColor.copy(alpha = 0.15f),
+                                0.66f to glowColor.copy(alpha = 0f),
                                 1f to Color.Transparent,
                             ),
                             center = Offset(size.width / 2f, size.height * 0.46f),
@@ -246,7 +282,13 @@ private fun HeroCard(
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(text = preset.name, style = SightCraftType.heroName, color = colors.ink)
+                    Text(
+                        text = preset.name,
+                        style = SightCraftType.heroName,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = preset.description,
@@ -271,14 +313,23 @@ private fun HeroCard(
                     )
                 }
             }
-            HeroStage(running = running, onEdit = onEdit)
+            HeroStage(preset = preset, running = running, onEdit = onEdit, onGameClick = onGameClick)
             HeroReadout(params = preset.params)
         }
     }
 }
 
 @Composable
-private fun HeroStage(running: Boolean, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+private fun HeroStage(
+    preset: HomePreset,
+    running: Boolean,
+    onEdit: () -> Unit,
+    onGameClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val glowColor = remember(preset.params.color) {
+        Color(CrosshairRenderer.colorArgb(preset.params.color, ReticleParams.DEFAULT_COLOR))
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -286,9 +337,39 @@ private fun HeroStage(running: Boolean, onEdit: () -> Unit, modifier: Modifier =
             .padding(horizontal = 16.dp), // .hero 内边距 18 − stage 负外边距 2
     ) {
         HeroStageCorners(modifier = Modifier.matchParentSize())
-        HeroStageIllustration(modifier = Modifier.align(Alignment.Center).size(212.dp, 158.dp))
+        // 准星柔光（≈ drop-shadow(0 0 10px color(.65))）
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(150.dp)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0f to glowColor.copy(alpha = 0.26f),
+                                0.55f to glowColor.copy(alpha = 0.1f),
+                                1f to glowColor.copy(alpha = 0f),
+                            ),
+                            center = Offset(size.width / 2f, size.height / 2f),
+                            radius = size.minDimension / 2f,
+                        ),
+                        radius = size.minDimension / 2f,
+                        center = Offset(size.width / 2f, size.height / 2f),
+                    )
+                },
+        )
+        HeroStageInstrument(modifier = Modifier.align(Alignment.Center).size(212.dp, 158.dp))
+        // 实时准星：真实渲染器几何按 92dp 外接直径自适应缩放（设计稿测试台示意比例）
+        ReticleFitCanvas(
+            shape = preset.shape,
+            params = preset.params,
+            outerDiameter = 92.dp,
+            maxZoom = 5f,
+            modifier = Modifier.align(Alignment.Center).size(212.dp, 158.dp),
+        )
         HeroLivePill(
             running = running,
+            onClick = onGameClick,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 8.dp),
@@ -303,7 +384,7 @@ private fun HeroStage(running: Boolean, onEdit: () -> Unit, modifier: Modifier =
 }
 
 @Composable
-private fun HeroLivePill(running: Boolean, modifier: Modifier = Modifier) {
+private fun HeroLivePill(running: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = SightCraftTheme.colors
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -313,7 +394,7 @@ private fun HeroLivePill(running: Boolean, modifier: Modifier = Modifier) {
             .background(Color(0xD1121A28), shape) // rgba(18,26,40,.82)
             .border(1.dp, colors.lineStrong, shape)
             .clip(shape)
-            .clickable {}
+            .clickable(onClick = onClick)
             .padding(start = 11.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -500,14 +581,16 @@ private fun HomeNoticeBanner(notice: HomeNotice, onClick: () -> Unit, modifier: 
 // ---------------------------------------------------------------------------------------------
 
 /**
- * 快捷预设（三格）：数据来自数据层 `PresetRepository` 的「我的预设」（M3-02 首装 3 套推荐），
- * 图标由 [ReticleCanvas] 用真实渲染器几何按真实参数绘制——图标即悬浮准星的实际样式。
+ * 快捷预设（三格）：数据来自数据层 `PresetRepository` 的「我的预设」（自定义预设，最多 3 套），
+ * 图标由 [ReticleFitCanvas] 用真实渲染器几何按真实参数绘制——图标即悬浮准星的实际样式；
+ * 不足 3 格时在下一个空位显示「新建预设」入口（点按进入准星库），其余空位留白保持三列栅格。
  */
 @Composable
 private fun QuickPresetsSection(
     presets: List<HomePreset>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    onCreate: () -> Unit,
     modifier: Modifier = Modifier,
     onManage: () -> Unit = {},
 ) {
@@ -518,17 +601,28 @@ private fun QuickPresetsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            presets.forEachIndexed { index, preset ->
-                QuickPresetTile(
-                    preset = preset,
-                    active = index == selected,
-                    onClick = { onSelect(index) },
-                    modifier = Modifier.weight(1f),
-                )
+            for (slot in 0 until QUICK_PRESET_SLOTS) {
+                when {
+                    slot < presets.size -> QuickPresetTile(
+                        preset = presets[slot],
+                        active = slot == selected,
+                        onClick = { onSelect(slot) },
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    slot == presets.size -> QuickPresetAddTile(
+                        onClick = onCreate,
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    else -> Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
 }
+
+private const val QUICK_PRESET_SLOTS = 3
 
 @Composable
 private fun QuickPresetTile(
@@ -569,13 +663,18 @@ private fun QuickPresetTile(
             .clickable(onClick = onClick),
     ) {
         Column(
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            ReticleCanvas(
+            ReticleFitCanvas(
                 shape = preset.shape,
                 params = preset.params,
+                outerDiameter = 26.dp,
+                maxZoom = 2.4f,
                 modifier = Modifier.size(34.dp),
             )
             Text(
@@ -583,6 +682,7 @@ private fun QuickPresetTile(
                 style = SightCraftType.label.copy(lineHeight = 18.sp),
                 color = if (active) colors.ink else colors.ink2,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (active) {
@@ -601,12 +701,70 @@ private fun QuickPresetTile(
     }
 }
 
+/** 快捷预设的「新建预设」占位格（虚线描边 + 加号，点按进入准星库新建流程）。 */
+@Composable
+private fun QuickPresetAddTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = SightCraftTheme.colors
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = modifier
+            .height(82.dp)
+            .clip(shape)
+            .background(colors.surface.copy(alpha = 0.45f), shape)
+            .drawBehind {
+                val inset = 0.5.dp.toPx()
+                drawRoundRect(
+                    color = Color(0x33FFFFFF),
+                    topLeft = Offset(inset, inset),
+                    size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
+                    cornerRadius = CornerRadius(16.dp.toPx()),
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                    ),
+                )
+            }
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "新建预设" },
+    ) {
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .background(colors.brandSoft, RoundedCornerShape(11.dp))
+                    .border(1.dp, colors.brandLine.copy(alpha = 0.55f), RoundedCornerShape(11.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                ScIcon(
+                    icon = SightCraftIcons.Plus,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    size = 17.dp,
+                )
+            }
+            Text(
+                text = "新建预设",
+                style = SightCraftType.label.copy(lineHeight = 16.sp, fontWeight = FontWeight.W600),
+                color = colors.ink2,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // 精选模板
 // ---------------------------------------------------------------------------------------------
 
 @Composable
 private fun FeaturedTemplatesSection(modifier: Modifier = Modifier, onAll: () -> Unit = {}) {
+    val templates = remember {
+        FeaturedTemplates.mapNotNull { config -> BuiltinTemplates.find(config.templateId)?.let { config to it } }
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         ScSectionHeader(title = "精选模板", actionText = "全部 12 套", onActionClick = onAll)
         Spacer(Modifier.height(4.dp))
@@ -614,36 +772,26 @@ private fun FeaturedTemplatesSection(modifier: Modifier = Modifier, onAll: () ->
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FeaturedCard(
-                name = "极光双环",
-                by = "@北城 · 6.2k 使用",
-                badge = "编辑精选",
-                badgeTone = ScBadgeTone.Brand,
-                platform = ScPlatform.Mobile,
-                art = { modifier -> FeatAuroraArt(modifier = modifier) },
-                modifier = Modifier.weight(1f),
-            )
-            FeaturedCard(
-                name = "夜航四角",
-                by = "@Kite · 3.8k 使用",
-                badge = "PRO",
-                badgeTone = ScBadgeTone.Warn,
-                platform = ScPlatform.Pc,
-                art = { modifier -> FeatCornerArt(modifier = modifier) },
-                modifier = Modifier.weight(1f),
-            )
+            templates.forEach { (config, template) ->
+                FeaturedCard(
+                    template = template,
+                    by = config.by,
+                    badge = config.badge,
+                    badgeTone = config.badgeTone,
+                    onClick = onAll,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun FeaturedCard(
-    name: String,
+    template: BuiltinTemplate,
     by: String,
     badge: String,
     badgeTone: ScBadgeTone,
-    platform: ScPlatform,
-    art: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
@@ -660,16 +808,22 @@ private fun FeaturedCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(72.dp)
-                .featCanvasBackdrop(),
+                .reticleCanvasBackdrop(gridStep = 22.dp, gridAlpha = 0.04f),
         ) {
-            art(Modifier.align(Alignment.Center).size(72.dp, 56.dp))
+            ReticleFitCanvas(
+                shape = template.shape,
+                params = template.params,
+                outerDiameter = 42.dp,
+                maxZoom = 2.6f,
+                modifier = Modifier.align(Alignment.Center).size(72.dp, 56.dp),
+            )
             ScBadge(
                 text = badge,
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
                 tone = badgeTone,
             )
             ScPlatformTag(
-                platform = platform,
+                platform = template.platform.toScPlatform(),
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
             )
         }
@@ -688,7 +842,7 @@ private fun FeaturedCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = name,
+                    text = template.name,
                     style = SightCraftType.label.copy(fontWeight = FontWeight(650), lineHeight = 17.sp),
                     color = colors.ink,
                     maxLines = 1,
