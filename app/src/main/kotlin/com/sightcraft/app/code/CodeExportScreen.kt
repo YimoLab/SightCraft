@@ -473,20 +473,21 @@ private fun TicketCard(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            // 二维码白底
+            // 二维码白底：白底与二维码合成同一圆角方块——二维码自带 4 模块白色静区，
+            // 圆角裁掉的只是静区四角（不触及定位图案），避免方形二维码四角顶出圆角白底
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
                         .size(196.dp)
-                        .background(Color.White, RoundedCornerShape(24.dp))
-                        .padding(4.dp),
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (qrBitmap != null) {
                         Image(
                             bitmap = qrBitmap.asImageBitmap(),
                             contentDescription = "准星码二维码",
-                            modifier = Modifier.size(188.dp),
+                            modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,
                             filterQuality = FilterQuality.Low,
                         )
