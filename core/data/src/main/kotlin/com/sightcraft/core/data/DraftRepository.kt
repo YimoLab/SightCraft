@@ -48,4 +48,12 @@ class DraftRepository(
     suspend fun clear() {
         state.clearDraft()
     }
+
+    /**
+     * 仅当草稿属于 [presetId] 时清除（M5-03 编辑器）：编辑某预设期间状态回到已保存值（重置 / 撤销）时调用，
+     * 避免误删其它预设留下的草稿（草稿为单槽位）。原子读改写，不做任何事时不会触发 DataStore 写入。
+     */
+    suspend fun clearIfOwnedBy(presetId: String?) {
+        state.updateDraft { draft -> if (draft != null && draft.presetId == presetId) null else draft }
+    }
 }

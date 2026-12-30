@@ -83,6 +83,32 @@ class DraftRepositoryTest {
     }
 
     @Test
+    fun `clearIfOwnedBy only clears the draft of the given preset`() = runBlocking {
+        val store = StateRepository(FakeDataStore(PersistedState()), MutableStateFlow(null))
+        val drafts = DraftRepository(store, clock = { 5L })
+        drafts.save("p-1", "甲的草稿", ReticleShape.DOT, ReticleParams(size = 20))
+
+        // 草稿属于别的预设：不清除
+        drafts.clearIfOwnedBy("p-2")
+        assertEquals("p-1", drafts.draft.first()?.presetId)
+
+        // 草稿属于当前预设：清除
+        drafts.clearIfOwnedBy("p-1")
+        assertNull(drafts.draft.first())
+
+        // 无草稿时调用无副作用
+        drafts.clearIfOwnedBy(null)
+        assertNull(drafts.draft.first())
+
+        // presetId 为 null 的草稿只被 null 清除
+        drafts.save(null, "新建草稿", ReticleShape.TEE, ReticleParams())
+        drafts.clearIfOwnedBy("p-1")
+        assertEquals("新建草稿", drafts.draft.first()?.name)
+        drafts.clearIfOwnedBy(null)
+        assertNull(drafts.draft.first())
+    }
+
+    @Test
     fun `draft and preset edits compose without clobbering each other`() = runBlocking {
         val store = StateRepository(FakeDataStore(PersistedState()), MutableStateFlow(null))
         val drafts = DraftRepository(store, clock = { 10L })

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
  * @property paused 灭屏 / 锁屏暂停中（窗口隐藏，不持有 WakeLock）
  * @property content 当前生效的形状与参数
  * @property lastError 最近一次失败原因（如悬浮窗权限被回收导致 addView 失败）；成功应用内容后清空
+ * @property lastErrorCode 最近一次失败的原因码（[OverlayExitReason.code]，M4-04）；与 [lastError] 同时写入 / 清空
  * @property lastUpdatePath 最近一次参数更新的路径：`invalidate`（仅重绘）或 `updateViewLayout`（窗口尺寸 / 位置变化）
  * @property lastScheduleMs 参数变更到完成调度（invalidate / updateViewLayout 返回）的耗时（ms）
  * @property lastDrawMs 参数变更到实际完成一帧绘制（onDraw）的耗时（ms）
@@ -42,6 +43,7 @@ data class OverlayStatus(
     val paused: Boolean = false,
     val content: OverlayContent? = null,
     val lastError: String? = null,
+    val lastErrorCode: String? = null,
     val lastUpdatePath: String? = null,
     val lastScheduleMs: Float? = null,
     val lastDrawMs: Float? = null,

@@ -61,9 +61,13 @@ import kotlin.math.roundToInt
  * - 操作反馈（M2-04，FR-02-07）：小窗菜单每次动作按 `hapticsEnabled` 振动（View 级振动反馈，不需要 VIBRATE 权限），
  *   菜单卡片右侧显示 1.6 秒状态文案；通知栏动作以通知标题 / 按钮文案即时更新作为状态反馈；
  * - 状态写入 [OverlayRuntime.status]；失败原因写入 `lastError`（不崩溃）。
+ * - 异常恢复（M4-04，FR-05-05）：最近一次生效内容 / 偏移 / 小窗配置与异常退出原因码写入 [OverlayGuard]；
+ *   系统重建（`START_STICKY`，intent == null，进程内无内容）时按保活记录自重启，限频 ≤ 1 次/分钟；
+ *   `ACTION_RESTART` 为手动「一键重启」（恢复通知动作，不受限频约束）；用户主动停止清除保活记录（FR-05-06 无残留、不自动恢复）。
  *
  * 进程模型：与 App 同进程，[OverlayController] 通过 [activeInstance] 直接驱动更新，避免 Intent 排队带来的额外时延。
- * 停止由 [OverlayController.stop] → `stopService` 触发，[onDestroy] 移除窗口、注销广播并撤掉前台通知（FR-05-06 不残留）。
+ * 停止由 [OverlayController.stop] → `stopService`（先 [prepareExplicitStop]）或小窗菜单「停止准星」触发，
+ * [onDestroy] 移除窗口、注销广播并撤掉前台通知（FR-05-06 不残留）。
  */
 class OverlayService : Service() {
 
@@ -86,6 +90,13 @@ class OverlayService : Service() {
     private var adjustGrabDx = 0f
     private var adjustGrabDy = 0f
     private var offsetCommitSeq = 0
+
+    // ---- M4-04 异常恢复 ----
+    private lateinit var guard: OverlayGuard
+
+    /** 用户主动停止（[OverlayController.stop] / 小窗菜单「停止准星」）：onDestroy 清除保活记录，不记异常退出。 */
+    @Volatile
+    private var explicitStop = false
 
     // ---- M2-01 悬浮小窗 ----
     private var ballView: FloatingBallView? = null
@@ -145,7 +156,8 @@ class OverlayService : Service() {
         super.onCreate()
         activeInstance = this
         windowManager = getSystemService(WindowManager::class.java)
-        ensureChannel()
+        guard = OverlayGuard(this)
+        ensureChannel(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -178,7 +190,20 @@ class OverlayService : Service() {
                 ballConfig = intent.toBallConfig()
                 // ACTION_START 是一次显式开启：若准星此前被小窗菜单隐藏，重新显示（悬浮小窗保持运行）
                 reticleVisible = true
+                guard.clearExit()
                 applyContent(content)
+                return START_STICKY
+            }
+            ACTION_RESTART -> {
+                // M4-04：恢复通知「一键重启」/ 手动重启：按保活记录恢复上次内容（不受自动重启限频约束）
+                val saved = guard.launch()
+                if (saved == null) {
+                    Log.w(TAG, "manual restart without saved launch, stopping")
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                applySavedLaunch(saved)
+                Log.i(TAG, "manual restart from saved launch")
                 return START_STICKY
             }
             ACTION_TOGGLE_RETICLE, ACTION_NEXT_PRESET -> {
@@ -199,16 +224,50 @@ class OverlayService : Service() {
                 return START_STICKY
             }
         }
-        // 系统重建（START_STICKY 且 intent == null）：进程内仍持有最近内容则按原位置恢复，否则停止避免空转
-        // （崩溃 / 被杀后的持久化恢复与频率限制属 M4-04）
+        // 系统重建（START_STICKY 且 intent == null）：
+        // - 进程内仍持有最近内容（同进程重建，如被 stopSelf 前再次拉起）→ 按原位置恢复；
+        // - 全新进程（崩溃 / 被系统结束后的自重启，M4-04）→ 按保活记录恢复，限频 ≤ 1 次/分钟（FR-05-05）；
+        //   无保活记录（用户已主动停止）或触发限频 → 记录原因码并停止，避免死循环耗电。
         val content = lastContent
         if (content == null) {
-            Log.w(TAG, "restarted without content, stopping")
-            stopSelf()
-            return START_NOT_STICKY
+            val saved = guard.launch()
+            if (saved == null) {
+                Log.w(TAG, "restarted without content, stopping")
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            val now = System.currentTimeMillis()
+            if (!OverlayRecovery.canAutoRestart(now, guard.lastAutoRestartAtMs())) {
+                Log.w(TAG, "auto restart rate limited (<= 1/min), stopping")
+                guard.recordExit(OverlayExitReason.RATE_LIMITED, saved.content.shape.wireName, now)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            guard.markAutoRestart(now)
+            applySavedLaunch(saved)
+            Log.i(TAG, "auto restarted from saved launch")
+            return START_STICKY
         }
         applyContent(content)
         return START_STICKY
+    }
+
+    /**
+     * 按保活记录恢复（M4-04）：还原偏移 / 小窗配置 / 准星可见性，清除异常退出原因码并应用内容。
+     * 手动「一键重启」（[ACTION_RESTART]）与系统重建自重启共用。
+     */
+    private fun applySavedLaunch(saved: SavedLaunch) {
+        offsetXRatio = saved.offsetXRatio
+        offsetYRatio = saved.offsetYRatio
+        ballConfig = saved.ball
+        reticleVisible = true
+        guard.clearExit()
+        applyContent(saved.content)
+    }
+
+    /** 用户主动停止前调用（[OverlayController.stop]）：onDestroy 清除保活记录、不写异常退出原因码。 */
+    fun prepareExplicitStop() {
+        explicitStop = true
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -296,6 +355,14 @@ class OverlayService : Service() {
             stopForeground(STOP_FOREGROUND_REMOVE)
             inForeground = false
         }
+        // M4-04：用户主动停止 → 清除保活记录（不再自动恢复、无残留，FR-05-06）；
+        // 运行中被意外销毁（非用户停止）→ 记录原因码 E-204，供首页横幅 / 恢复通知提示一键重启。
+        if (explicitStop) {
+            guard.clearLaunch()
+            guard.clearExit()
+        } else if (lastContent != null) {
+            guard.recordExit(OverlayExitReason.DESTROYED, lastContent?.shape?.wireName)
+        }
         lastContent = null
         reticleVisible = true
         presetFeed = OverlayPresetFeed()
@@ -324,6 +391,8 @@ class OverlayService : Service() {
         }
         val startNs = System.nanoTime()
         lastContent = content
+        // M4-04：最近一次生效内容写入保活记录（崩溃 / 被系统结束后的自重启与「一键重启」依据）
+        guard.saveLaunch(content, offsetXRatio, offsetYRatio, ballConfig)
         // M4-02：内容生效即记一次心跳，并确保心跳定时器在跑（首次 start / 重建 / 实时更新均覆盖）
         beatHeartbeat()
         scheduleHeartbeat()
@@ -357,6 +426,7 @@ class OverlayService : Service() {
                 paused = screenPaused,
                 content = content,
                 lastError = null,
+                lastErrorCode = null,
                 lastUpdatePath = path,
                 lastScheduleMs = scheduleMs,
                 windowX = lp.x,
@@ -415,12 +485,14 @@ class OverlayService : Service() {
         } catch (e: RuntimeException) {
             // 悬浮窗权限被回收（BadTokenException / SecurityException 等）：不崩溃，记录原因供 UI 提示
             Log.w(TAG, "addView failed", e)
+            guard.recordExit(OverlayExitReason.OVERLAY_ADD_FAILED, content.shape.wireName)
             OverlayRuntime.update {
                 it.copy(
                     running = true,
                     visible = false,
                     content = content,
                     lastError = "悬浮窗添加失败：请在系统设置中允许「显示在其他应用上层」后重试",
+                    lastErrorCode = OverlayExitReason.OVERLAY_ADD_FAILED.code,
                 )
             }
             return
@@ -434,6 +506,7 @@ class OverlayService : Service() {
                 paused = screenPaused,
                 content = content,
                 lastError = null,
+                lastErrorCode = null,
                 windowX = lp.x,
                 windowY = lp.y,
                 windowSidePx = side,
@@ -787,7 +860,13 @@ class OverlayService : Service() {
             windowManager.addView(view, lp)
         } catch (e: RuntimeException) {
             Log.w(TAG, "ball addView failed", e)
-            OverlayRuntime.update { it.copy(lastError = "悬浮小窗添加失败：请检查「显示在其他应用上层」权限") }
+            guard.recordExit(OverlayExitReason.BALL_ADD_FAILED, lastContent?.shape?.wireName)
+            OverlayRuntime.update {
+                it.copy(
+                    lastError = "悬浮小窗添加失败：请检查「显示在其他应用上层」权限",
+                    lastErrorCode = OverlayExitReason.BALL_ADD_FAILED.code,
+                )
+            }
             return
         }
         ballView = view
@@ -1157,6 +1236,7 @@ class OverlayService : Service() {
             }
             BallMenuAction.Stop -> {
                 closeMenu("stop")
+                explicitStop = true
                 OverlayRuntime.emitMenuEvent(OverlayMenuEvent.StopRequested)
                 Log.i(TAG, "menu stop")
                 stopSelf()
@@ -1258,16 +1338,7 @@ class OverlayService : Service() {
     }
 
     private fun ensureChannel() {
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW).apply {
-            description = CHANNEL_DESCRIPTION
-            setShowBadge(false)
-            enableVibration(false)
-            setSound(null, null)
-        }
-        manager.createNotificationChannel(channel)
-        Log.i(TAG, "notification channel created: $CHANNEL_ID")
+        ensureChannel(this)
     }
 
     private fun serviceActionIntent(action: String, requestCode: Int): PendingIntent {
@@ -1368,6 +1439,9 @@ class OverlayService : Service() {
         /** ACTION_START：携带形状与参数启动 / 更新悬浮窗（由 [OverlayController.start] 发送）。 */
         const val ACTION_START = "com.sightcraft.core.overlay.action.START"
 
+        /** ACTION_RESTART：按保活记录恢复上一次准星（M4-04 恢复通知「一键重启」，不受自动重启限频约束）。 */
+        const val ACTION_RESTART = "com.sightcraft.core.overlay.action.RESTART"
+
         const val PATH_INVALIDATE = "invalidate"
         const val PATH_UPDATE_LAYOUT = "updateViewLayout"
 
@@ -1444,6 +1518,20 @@ class OverlayService : Service() {
             private set
 
         private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
+
+        /** 创建低优先级「准星运行中」通知渠道（M1-03；前台服务与恢复通知共用；已存在则跳过）。 */
+        fun ensureChannel(context: Context) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+            val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW).apply {
+                description = CHANNEL_DESCRIPTION
+                setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+            manager.createNotificationChannel(channel)
+            Log.i(TAG, "notification channel created: $CHANNEL_ID")
+        }
 
         /** 构造启动 Intent：首帧所需的全部形状、参数、偏移与小窗配置通过 extra 传入（服务被杀后由系统重建时不依赖 App 存活）。 */
         fun startIntent(

@@ -21,3 +21,10 @@ data class PresetDraft(
     val params: ReticleParams = ReticleParams(),
     val updatedAt: Long = 0L,
 )
+
+/**
+ * 草稿内容是否与该预设已保存的值一致（M5-03 编辑器草稿恢复提示 / 自动清除判定）：
+ * 名称按去首尾空白比较（预设名称落盘前已去空白），形状与全部参数精确比较。
+ */
+fun PresetDraft.matchesSaved(preset: Preset): Boolean =
+    name.trim() == preset.name && shape == preset.shape && params == preset.params

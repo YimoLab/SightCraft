@@ -1,10 +1,14 @@
 package com.sightcraft.core.overlay
 
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import com.sightcraft.core.model.BallSize
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +27,9 @@ import kotlinx.coroutines.flow.StateFlow
 class OverlayController(context: Context) {
 
     private val appContext: Context = context.applicationContext
+
+    /** 异常恢复记录（M4-04）：保活参数、异常退出原因码、自动重启限频时间戳。 */
+    private val guard: OverlayGuard = OverlayGuard(appContext)
 
     /** 运行状态（进程内共享，见 [OverlayRuntime]）。 */
     val status: StateFlow<OverlayStatus> = OverlayRuntime.status
@@ -159,9 +166,67 @@ class OverlayController(context: Context) {
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
 
-    /** 停止悬浮准星：移除准星与小窗窗口并撤掉前台通知（FR-05-06 不残留）。 */
+    /**
+     * 停止悬浮准星：移除准星与小窗窗口并撤掉前台通知（FR-05-06 不残留）。
+     * 先标记为「用户主动停止」，服务 onDestroy 清除保活记录（不再自动恢复、不写异常退出原因码，M4-04）。
+     */
     fun stop() {
+        OverlayService.activeInstance?.prepareExplicitStop()
         appContext.stopService(Intent(appContext, OverlayService::class.java))
+    }
+
+    /** 最近一次异常退出记录（M4-04，[OverlayGuard]）；正常停止 / 成功重启后为 null。 */
+    fun lastExit(): ExitRecord? = guard.lastExit()
+
+    /**
+     * 恢复提醒通知（M4-04，FR-05-05）：服务异常停止且用户意图仍为开启时，在通知栏提示原因码并给出
+     * 「一键重启」（`ACTION_RESTART`，按保活记录恢复上次准星，不受自动重启限频约束）。
+     * 通知权限被拒时静默失败；服务恢复运行或用户主动停止后由 [cancelRecoveryNotification] 撤掉。
+     */
+    fun showRecoveryNotification(reason: OverlayExitReason?) {
+        val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
+        OverlayService.ensureChannel(appContext)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val launchIntent = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)?.let {
+            PendingIntent.getActivity(appContext, REQUEST_CODE_RECOVERY_OPEN, it, flags)
+        }
+        val restartIntent = PendingIntent.getForegroundService(
+            appContext,
+            REQUEST_CODE_RECOVERY_RESTART,
+            Intent(appContext, OverlayService::class.java).setAction(OverlayService.ACTION_RESTART),
+            flags,
+        )
+        val builder = Notification.Builder(appContext, OverlayService.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_crosshair)
+            .setContentTitle(OverlayRecovery.RECOVERY_TITLE)
+            .setContentText(OverlayRecovery.describe(reason))
+            .setShowWhen(false)
+            .setAutoCancel(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(appContext, R.drawable.ic_notif_toggle),
+                    OverlayRecovery.RECOVERY_ACTION_LABEL,
+                    restartIntent,
+                ).build(),
+            )
+        if (launchIntent != null) builder.setContentIntent(launchIntent)
+        runCatching { manager.notify(NOTIFICATION_ID_RECOVERY, builder.build()) }
+            .onFailure { Log.w(TAG, "recovery notify failed", it) }
+    }
+
+    /** 撤掉恢复提醒通知（服务已恢复 / 用户主动停止 / 清除数据）。 */
+    fun cancelRecoveryNotification() {
+        val manager = appContext.getSystemService(NotificationManager::class.java) ?: return
+        runCatching { manager.cancel(NOTIFICATION_ID_RECOVERY) }
+    }
+
+    private companion object {
+        private const val TAG = "SightCraftOverlayCtl"
+        private const val NOTIFICATION_ID_RECOVERY = 1002
+        private const val REQUEST_CODE_RECOVERY_RESTART = 11
+        private const val REQUEST_CODE_RECOVERY_OPEN = 12
     }
 }
 
