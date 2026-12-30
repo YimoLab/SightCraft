@@ -33,7 +33,8 @@ sealed interface PresetResult<out T> {
  * - 名称去首尾空白后 1–16 个字符（按 code point 计数，不拆代理对）；参数须落在 [ReticleLimits.isWithinRange] 范围内；
  * - 内置模板只读（不可编辑 / 重命名 / 删除）；可复制、可应用、可参与排序；
  * - 删除被 `OverlayState.activePresetId` 引用的预设时自动清空当前预设；若草稿正对应被删预设则一并清除草稿；
- * - 列表展示顺序 = `sortOrder` 升序（`createdAt`、`id` 兜底保证确定）；[reorder] 接受全部预设 id 的一个排列并重排 `sortOrder`。
+ * - 列表展示顺序 = `sortOrder` 升序（`createdAt`、`id` 兜底保证确定）；[reorder] 接受全部预设 id 的一个排列并重排 `sortOrder`；
+ *   [reorderCustom] 只重排自定义预设（「我的预设」排序），官方模板不参与。
  *
  * 持久化副作用（应用预设到悬浮准星、服务启停）由上层 PresetActions / UI 负责，本仓库只写数据。
  */
@@ -216,6 +217,33 @@ class PresetRepository(
                 }
                 result = PresetResult.Success(Unit)
                 current.copy(presets = reordered)
+            }
+        }
+        return result
+    }
+
+    /**
+     * 重排自定义预设（「我的预设」排序，FR-03-02，M5-02）：[orderedCustomIds] 必须恰好是当前全部自定义预设
+     * （`isBuiltin = false`）id 的一个排列，官方模板不参与、数据不变；否则返回 [PresetError.INVALID_ORDER]。
+     * 自定义预设的 `sortOrder` 按给定顺序重写为 0..n-1，官方模板保持原 `sortOrder`。
+     */
+    suspend fun reorderCustom(orderedCustomIds: List<String>): PresetResult<Unit> {
+        var result: PresetResult<Unit> = PresetResult.Failure(PresetError.INVALID_ORDER)
+        state.update { current ->
+            val customById = current.presets.filter { !it.isBuiltin }.associateBy { it.id }
+            val valid = orderedCustomIds.size == customById.size &&
+                orderedCustomIds.distinct().size == orderedCustomIds.size &&
+                orderedCustomIds.all { it in customById }
+            if (!valid) {
+                result = PresetResult.Failure(PresetError.INVALID_ORDER)
+                current
+            } else {
+                val orderIndex = orderedCustomIds.withIndex().associate { (index, id) -> id to index }
+                val updated = current.presets.map { preset ->
+                    if (preset.isBuiltin) preset else preset.copy(sortOrder = orderIndex.getValue(preset.id))
+                }
+                result = PresetResult.Success(Unit)
+                current.copy(presets = updated)
             }
         }
         return result

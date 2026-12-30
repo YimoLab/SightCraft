@@ -111,6 +111,9 @@ class OverlayService : Service() {
     private var menuDismissedAt = 0L
     private var hapticsEnabled = true
 
+    /** 通知栏快捷控制开关（M5-04 `AppSettings.notificationEnabled`，默认开）：关闭后通知只保留前台服务必需的精简内容。 */
+    private var notificationControlsEnabled = true
+
     private val menuAutoDismiss = Runnable {
         if (menuOpen) closeMenu("auto 5s idle")
     }
@@ -185,6 +188,12 @@ class OverlayService : Service() {
                     Log.w(TAG, "notification action ${intent.action} without content, stopping")
                     stopSelf()
                     return START_NOT_STICKY
+                }
+                if (!notificationControlsEnabled) {
+                    // 关闭通知栏快捷控制后残留的 PendingIntent：忽略，不改变准星状态
+                    Log.i(TAG, "notification action ${intent.action} ignored: controls disabled")
+                    refreshNotification()
+                    return START_STICKY
                 }
                 if (intent.action == ACTION_TOGGLE_RETICLE) onNotificationToggleReticle() else onNotificationNextPreset()
                 return START_STICKY
@@ -291,6 +300,7 @@ class OverlayService : Service() {
         reticleVisible = true
         presetFeed = OverlayPresetFeed()
         hapticsEnabled = true
+        notificationControlsEnabled = true
         if (activeInstance === this) activeInstance = null
         OverlayRuntime.update { OverlayStatus() }
         Log.i(TAG, "service destroyed, overlay removed")
@@ -969,6 +979,22 @@ class OverlayService : Service() {
         Log.i(TAG, "haptics enabled=$enabled")
     }
 
+    /**
+     * 常驻通知的快捷控制开关（M5-04 设置页 `AppSettings.notificationEnabled`）：
+     * 关闭后 [buildNotification] 使用 [OverlayNotification.text] 的精简文案且不添加动作按钮
+     * （前台服务仍保留低优先级常驻通知，点击通知本体仍可打开 App）；开启后恢复 W6 的三按钮通知。
+     */
+    internal fun setNotificationControlsEnabled(enabled: Boolean) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setNotificationControlsEnabled(enabled) }
+            return
+        }
+        if (notificationControlsEnabled == enabled) return
+        notificationControlsEnabled = enabled
+        refreshNotification()
+        Log.i(TAG, "notification controls enabled=$enabled")
+    }
+
     /** 显示 / 隐藏准星（小窗菜单「显示准星」开关）：不停止服务、不隐藏小窗、不撤通知。 */
     internal fun setReticleVisible(visible: Boolean) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -1257,6 +1283,7 @@ class OverlayService : Service() {
     /**
      * 常驻通知（M2-03，FR-02-05，D9）：标题「当前准星名 · 运行中 / 已关闭」，正文随显隐 / 锁屏暂停变化；
      * 动作按钮：开关（关闭准星 / 开启准星）、下一套（我的预设循环）、打开 App。点击通知本体同样打开 App。
+     * M5-04：设置页关闭「常驻通知」快捷控制后（[notificationControlsEnabled] = false）改为精简文案且不添加动作按钮。
      */
     private fun buildNotification(): Notification {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -1264,40 +1291,45 @@ class OverlayService : Service() {
             PendingIntent.getActivity(this, REQUEST_CODE_OPEN_APP, it, flags)
         }
         val name = OverlayNotification.displayName(presetFeed)
+        val text = OverlayNotification.text(name, reticleVisible, screenPaused, notificationControlsEnabled)
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_crosshair)
-            .setContentTitle(OverlayNotification.title(name, reticleVisible))
-            .setContentText(OverlayNotification.body(reticleVisible, screenPaused))
+            .setContentTitle(text.title)
+            .setContentText(text.body)
             .setOngoing(true)
             .setShowWhen(false)
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_SERVICE)
-            .addAction(
+        if (launchIntent != null) {
+            builder.setContentIntent(launchIntent)
+        }
+        if (notificationControlsEnabled) {
+            builder.addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(this, R.drawable.ic_notif_toggle),
                     OverlayNotification.toggleActionLabel(reticleVisible),
                     serviceActionIntent(ACTION_TOGGLE_RETICLE, REQUEST_CODE_TOGGLE),
                 ).build(),
             )
-        if (presetFeed.presets.isNotEmpty()) {
-            builder.addAction(
-                Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_notif_next),
-                    OverlayNotification.ACTION_NEXT_LABEL,
-                    serviceActionIntent(ACTION_NEXT_PRESET, REQUEST_CODE_NEXT),
-                ).build(),
-            )
-        }
-        if (launchIntent != null) {
-            builder.setContentIntent(launchIntent)
-            builder.addAction(
-                Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_notif_open),
-                    OverlayNotification.ACTION_OPEN_APP_LABEL,
-                    launchIntent,
-                ).build(),
-            )
+            if (presetFeed.presets.isNotEmpty()) {
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(this, R.drawable.ic_notif_next),
+                        OverlayNotification.ACTION_NEXT_LABEL,
+                        serviceActionIntent(ACTION_NEXT_PRESET, REQUEST_CODE_NEXT),
+                    ).build(),
+                )
+            }
+            if (launchIntent != null) {
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(this, R.drawable.ic_notif_open),
+                        OverlayNotification.ACTION_OPEN_APP_LABEL,
+                        launchIntent,
+                    ).build(),
+                )
+            }
         }
         return builder.build()
     }

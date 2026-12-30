@@ -15,6 +15,24 @@ object OverlayNotification {
     const val ACTION_NEXT_LABEL = "下一套"
     const val ACTION_OPEN_APP_LABEL = "打开 App"
 
+    /** 关闭「常驻通知」快捷控制（M5-04 设置页 `AppSettings.notificationEnabled = false`）后的精简通知文案。 */
+    const val MINIMAL_TITLE = "准星运行中"
+    const val MINIMAL_BODY = "通知栏快捷控制已关闭 · 可在 App 设置中重新开启"
+
+    /** 通知标题与正文（[OverlayNotification.text] 的返回值）。 */
+    data class NotificationText(val title: String, val body: String)
+
+    /**
+     * 通知标题 / 正文：快捷控制开启时随预设名与准星显隐变化；关闭时只保留前台服务必需的精简文案
+     * （不展示预设状态，也不提示通知栏操作）。动作按钮是否显示由服务按同一开关决定。
+     */
+    fun text(presetName: String, reticleVisible: Boolean, paused: Boolean, controlsEnabled: Boolean): NotificationText =
+        if (controlsEnabled) {
+            NotificationText(title(presetName, reticleVisible), body(reticleVisible, paused))
+        } else {
+            NotificationText(MINIMAL_TITLE, MINIMAL_BODY)
+        }
+
     /** 当前准星展示名：优先当前生效预设名称（含官方模板），其次可切换列表，最后兜底。 */
     fun displayName(feed: OverlayPresetFeed): String =
         feed.activePresetName?.takeIf { it.isNotBlank() }

@@ -267,6 +267,61 @@ class PresetRepositoryTest {
     }
 
     @Test
+    fun `reorderCustom rewrites only custom presets and leaves builtin untouched`() = runBlocking {
+        // 典型首装布局：自定义 sortOrder 0/1 + 官方模板 2/3 之后新加的自定义 4
+        val h = Harness(
+            PersistedState(
+                presets = listOf(
+                    custom("c-1", sortOrder = 0),
+                    custom("c-2", sortOrder = 1),
+                    builtin("b-1", sortOrder = 2),
+                    builtin("b-2", sortOrder = 3),
+                    custom("c-3", sortOrder = 4),
+                ),
+            ),
+        )
+        assertEquals(listOf("c-1", "c-2", "c-3"), h.presets().filter { !it.isBuiltin }.map { it.id })
+
+        h.repo.reorderCustom(listOf("c-3", "c-1", "c-2")).ok()
+        assertEquals(listOf("c-3", "c-1", "c-2"), h.presets().filter { !it.isBuiltin }.map { it.id })
+        // 官方模板的 sortOrder 保持不变
+        assertEquals(listOf(2, 3), h.presets().filter { it.isBuiltin }.map { it.sortOrder })
+        assertEquals(listOf(0, 1, 2), h.presets().filter { !it.isBuiltin }.map { it.sortOrder })
+        assertEquals(listOf("c-3", "c-1", "c-2"), h.snapshot().presets.filter { !it.isBuiltin }.sortedBy { it.sortOrder }.map { it.id })
+    }
+
+    @Test
+    fun `reorderCustom rejects lists that are not an exact permutation of custom presets`() = runBlocking {
+        val h = Harness(
+            PersistedState(
+                presets = listOf(
+                    custom("c-1", sortOrder = 0),
+                    custom("c-2", sortOrder = 1),
+                    builtin("b-1", sortOrder = 2),
+                ),
+            ),
+        )
+        assertEquals(PresetError.INVALID_ORDER, h.repo.reorderCustom(listOf("c-2")).err())
+        assertEquals(PresetError.INVALID_ORDER, h.repo.reorderCustom(listOf("c-2", "c-2")).err())
+        assertEquals(PresetError.INVALID_ORDER, h.repo.reorderCustom(listOf("c-2", "ghost")).err())
+        // 官方模板不参与自定义排序：混入 builtin id 视为非法
+        assertEquals(PresetError.INVALID_ORDER, h.repo.reorderCustom(listOf("c-2", "b-1")).err())
+        assertEquals(PresetError.INVALID_ORDER, h.repo.reorderCustom(listOf("c-2", "c-1", "b-1")).err())
+        assertEquals(listOf("c-1", "c-2"), h.presets().filter { !it.isBuiltin }.map { it.id })
+    }
+
+    @Test
+    fun `reorderCustom accepts empty list when there are no custom presets and single preset trivially`() = runBlocking {
+        val none = Harness(PersistedState(presets = listOf(builtin("b-1"))))
+        none.repo.reorderCustom(emptyList()).ok()
+        assertEquals(PresetError.INVALID_ORDER, none.repo.reorderCustom(listOf("b-1")).err())
+
+        val single = Harness(PersistedState(presets = listOf(custom("c-1"), builtin("b-1", sortOrder = 1))))
+        single.repo.reorderCustom(listOf("c-1")).ok()
+        assertEquals(listOf("c-1"), single.presets().filter { !it.isBuiltin }.map { it.id })
+    }
+
+    @Test
     fun `presets flow is sorted by sort order even if stored unsorted`() = runBlocking {
         val h = Harness(
             PersistedState(

@@ -28,8 +28,11 @@ import com.sightcraft.core.designsystem.theme.SightCraftRadius
 import com.sightcraft.core.designsystem.theme.SightCraftTheme
 import com.sightcraft.core.designsystem.theme.SightCraftType
 
-/** 按钮样式（app.css `.btn--primary / --ghost / --tint / --quiet`）。 */
-enum class ScButtonVariant { Primary, Ghost, Tint, Quiet }
+/**
+ * 按钮样式（app.css `.btn--primary / --ghost / --tint / --quiet`）。
+ * [Danger] 为 M5-02 / M5-04 新增：删除预设、清除本地数据等不可撤销操作的确认按钮（危险色底 + 深色字）。
+ */
+enum class ScButtonVariant { Primary, Ghost, Tint, Quiet, Danger }
 
 /** 按钮尺寸（`.btn` 52dp / `.btn--sm` 40dp / `.btn--xs` 32dp）。 */
 enum class ScButtonSize { Md, Sm, Xs }
@@ -88,12 +91,14 @@ fun ScButton(
             .background(colors.brandSoft, shape)
             .border(1.dp, colors.brandLine, shape)
         ScButtonVariant.Quiet -> Modifier
+        ScButtonVariant.Danger -> Modifier.background(colors.danger, shape)
     }
     val contentColor = when (variant) {
         ScButtonVariant.Primary -> colors.accentInk
         ScButtonVariant.Ghost -> colors.ink
         ScButtonVariant.Tint -> colors.accent
         ScButtonVariant.Quiet -> colors.ink2
+        ScButtonVariant.Danger -> colors.inkOnBrand
     }
 
     Row(

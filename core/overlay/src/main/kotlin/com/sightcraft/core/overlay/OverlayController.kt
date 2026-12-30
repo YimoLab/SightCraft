@@ -130,6 +130,16 @@ class OverlayController(context: Context) {
     }
 
     /**
+     * 常驻通知快捷控制开关（M5-04，`AppSettings.notificationEnabled`，默认开）：关闭后常驻通知改为精简内容、
+     * 不显示动作按钮（前台服务仍保留低优先级通知）；未运行时为 no-op，下次启动后由 App 侧重新推送。
+     */
+    fun setNotificationControlsEnabled(enabled: Boolean): Boolean {
+        val service = OverlayService.activeInstance ?: return false
+        service.setNotificationControlsEnabled(enabled)
+        return true
+    }
+
+    /**
      * 通知栏入口是否可用（M2-03）：系统通知权限被拒（Android 13+ `POST_NOTIFICATIONS`）或
      * 渠道「准星运行中」被用户关闭。此时前台服务与小窗照常运行，UI 应提示如何前往系统设置恢复。
      */
