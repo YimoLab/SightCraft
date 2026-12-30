@@ -371,7 +371,7 @@ context.startActivity(ShareCardStore.shareIntent(context, ShareCardStore.writeSh
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| M5-05 收口 | ✅ 完成 | **48dp 触控热区**（PRD 6.4）：视觉尺寸按设计稿不变，`minimumInteractiveComponentSize()` 扩热区——`:core:designsystem` `ScButton`（Md 52 / Sm 40 / Xs 32）/ `ScIconButton`（44）/ 可点击 `ScChip`（34）/ `ScNumberField`（44）/ `ScSectionHeader` 文字链（行 34 → 48）/ `ScSwitch`（56×44 / 50×44），`ScSlider` 触控高 44 → 48dp；`:app` 首页 Hero 胶囊、准星库分段 / 筛选 / 铅笔（28dp 视觉放进 48dp 盒）/ 排序箭头、编辑页重置 / 场景切换 / 色板、快捷控制完成 / 小窗尺寸、准星码分段（46 → `heightIn(min = 46)` + 内层）、导入粘贴行、引导跳过 / 上一步、权限页完成。**1.3 倍字号** 10 处修复：首页横幅与快捷预设格（`maxLines = 2`、`heightIn(min = 82)`）、准星库我的预设 / 官方模板卡片（名称 2 行、元信息 `FlowRow`）、我的玩家卡副标题、编辑页「保存预设」与导入页「相册识别」（`widthIn(min)`）、引导第 2 屏数值、快捷控制状态条。**对比度**：深色主题文本组合全部 ≥4.5（最低 4.60；1 个 10sp 计数角标 4.47 为设计稿原色不改），浅色主题不启用（V1）。**减少动画**：系统动画缩放 0 下冷启动 / 启动页正常，唯一无限动画在启动页。**空态 / 错误态 / 二次确认**审计通过（`docs/W10_开发记录.md` §2.5） |
+| M5-05 收口 | ✅ 完成 | **48dp 触控热区**（PRD 6.4）：视觉尺寸按设计稿不变，`minimumInteractiveComponentSize()` 扩热区——`:core:designsystem` `ScButton`（Md 52 / Sm 40 / Xs 32）/ `ScIconButton`（44）/ 可点击 `ScChip`（34）/ `ScNumberField`（44）/ `ScSectionHeader` 文字链（行 34 → 48）/ `ScSwitch`（56×44 / 50×44），`ScSlider` 触控高 44 → 48dp；`:app` 首页 Hero 胶囊、准星库分段 / 筛选 / 铅笔（28dp 视觉放进 48dp 盒）/ 排序箭头、编辑页重置 / 场景切换 / 色板、快捷控制完成 / 小窗尺寸、准星码分段（`minimumInteractiveComponentSize()` 外层 + `.height(44.dp)` 视觉，与准星库分段同构）、导入粘贴行、引导跳过 / 上一步、权限页完成。**1.3 倍字号** 10 处修复：首页横幅与快捷预设格（`maxLines = 2`、`heightIn(min = 82)`）、准星库我的预设 / 官方模板卡片（名称 2 行、元信息 `FlowRow`）、我的玩家卡副标题、编辑页「保存预设」与导入页「相册识别」（`widthIn(min)`）、引导第 2 屏数值、快捷控制状态条。**对比度**：深色主题文本组合全部 ≥4.5（最低 4.60；1 个 10sp 计数角标 4.47 为设计稿原色不改），浅色主题不启用（V1）。**减少动画**：系统动画缩放 0 下冷启动 / 启动页正常，唯一无限动画在启动页。**空态 / 错误态 / 二次确认**审计通过（`docs/W10_开发记录.md` §2.5） |
 | 文案合规自查（AC-13） | ✅ 完成 | `tools/check_copy_compliance.sh`（10 个禁用词扫描 + 4 条必备提示文案核对）+ CI 步骤；本机全部通过 |
 | 冷启动优化（AC-01） | ✅ 完成 | `SplashRoute`：进入即读 `onboardingCompleted`，仅首启停留 1.4s（可轻触跳过），已完成引导的日常冷启动直接进首页；`Analytics` 新增 `first_screen_ready { screen, since_process_start_ms }`；实测 首页可交互 `first_screen_ready` 中位 1346 ms（6 次 1335–1392 ms，≤1.5s ✅；首帧 TotalTime 1072–1108 ms） |
 | 集成测试 | ✅ 完成 | 全新安装全链路真机走查（首启 3 屏 → 权限与保活 → 首页 → 通知三动作 → 编辑 → 准星库 → 官方模板 → 准星码导出 / 导入 / 扫码 → 快捷控制 → 设置 / 分享卡片 → 清除数据 → 重新开启）；无 P0 缺陷 |
@@ -380,6 +380,8 @@ context.startActivity(ShareCardStore.shareIntent(context, ShareCardStore.writeSh
 | 真机验收（W10） | ✅（小米机） | 红米 22081212C / HyperOS 3.0 / Android 15：记录见 `docs/W10_开发记录.md` §5–§7；验证后设备已清除应用数据并复位权限 / 白名单 / 系统设置（数据与权限为空的全新安装态） |
 
 详见 `docs/W10_开发记录.md`（单测 192 条：模型 25 / 数据 89（1 条 Windows 跳过）/ overlay 78；`lintDebug` 0 error / 5 warning / 1 hint；6 权限不变、无新增依赖）。**提测版本就绪**；下一步 W11：兼容矩阵回归 + 上架合规自查 + P0 / P1 修复 + 内测分发 → G6（RC 包）。
+
+> 提测后回归修复（2026-12-30，`5791cbc`）：准星码页分段 Tab「导出分享 / 导入准星码」选中胶囊被 W10 热区改错为细条——已恢复为 44dp 视觉胶囊 + 48dp 触控热区（`minimumInteractiveComponentSize()` 外层 + `.height(44.dp)`，与准星库分段一致），详见 `docs/W10_开发记录.md` §8.3；真机安装复测待无线调试重连。
 
 ## W9 进度（2026-12-30）
 
