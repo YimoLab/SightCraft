@@ -18,6 +18,8 @@
 | W7 开发记录 | `docs/W7_开发记录.md` | M4-01 启动页 + 首启引导 3 屏、M4-02 权限与保活页（服务心跳）、M4-03 回前台自检与首页「一键恢复」横幅、M5-04 我的页起步；`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 权限、G4 真机验证记录与遗留 |
 | W8 开发记录 | `docs/W8_开发记录.md` | M5-04 设置页（通知快捷控制 / 悬浮小窗 / 隐私与权限说明 / 关于 / 清除本地数据）、M5-01 正式首页、M5-02 准星库（我的预设 / 官方模板 / 长按菜单 / 排序 / 筛选 / 模板详情）、M5-06 快捷控制页起步；`TemplateFilter`、`reorderCustom`、通知精简文案；真机验证记录、与设计稿偏差与遗留 |
 | W9 开发记录 | `docs/W9_开发记录.md` | M5-03 准星编辑页（`ReticleEditorScreen`：四场景预览台 / 7 形状 / 主色 + 自定义 HEX / 5 参数 / 位置调整 / 草稿恢复 / 试穿 / 官方模板只读与副本 / 应用并开启）、M4-04 异常恢复（`OverlayRecovery` 原因码 E-101..E-204、`OverlayGuard` 保活记录与限频、恢复通知「一键重启」、崩溃记录器 `overlay_crash`、电池白名单行、存储损坏提示）、M5-06 快捷控制页收尾；G5 功能冻结；真机验证记录、与设计稿偏差与遗留 |
+| W9 开发记录 | `docs/W9_开发记录.md` | M5-03 准星编辑页（`ReticleEditorScreen`：四场景预览台 / 7 形状 / 主色 + 自定义 HEX / 5 参数 / 位置调整 / 草稿恢复 / 试穿 / 官方模板只读与副本 / 应用并开启）、M4-04 异常恢复（`OverlayRecovery` 原因码 E-101..E-204、`OverlayGuard` 保活记录与限频、恢复通知「一键重启」、崩溃记录器 `overlay_crash`、电池白名单行、存储损坏提示）、M5-06 快捷控制页收尾；G5 功能冻结；真机验证记录、与设计稿偏差与遗留 |
+| W10 开发记录 | `docs/W10_开发记录.md` | M5-05 收口（48dp 触控热区、1.3 倍字号、对比度、减少动画、空态 / 错误态 / 二次确认审计）、文案合规自查脚本与 CI（AC-13）、冷启动优化（`SplashRoute` 仅首启停留 + `first_screen_ready` 埋点）、集成测试全链路、性能基准（冷启动 / PSS / CPU / 耗电 / 时延 / APK）、灭屏 5 分钟恢复与挂机采样、P0 / P1 与遗留 → 提测版本 |
 | M0-01 PoC 结论 | `docs/M0-01_PoC结论报告.md` | 5 项 PoC 结论与小米机实测记录 |
 
 冲突裁决：视觉 / 文案 / 交互以 `design/` + `tokens.css` 为准；版本归属（MVP / V1 / V2）以 PRD v1.1 + 计划 v1.2 为准。
@@ -26,10 +28,10 @@
 
 | 模块 | 类型 | 职责 | 对应任务 |
 |---|---|---|---|
-| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、路由（启动页 / 首启引导 / 权限与保活 / 首页 / 准星库 / 训练 / 工具 / 我的 / 设置 / 快捷控制 / 准星码 / 编辑当前准星）；首页（`home/`，W3 起由 `HomeRoute` 开关 / 快捷预设驱动真实悬浮准星，W4 起落盘位置与小窗配置，W5 起快捷预设来自 `PresetRepository`，W6 起接入通知权限横幅与底部 5 Tab，W7 起加入悬浮窗权限 / 服务停止横幅与一键恢复、一次性小窗使用提示，W8 / M5-01 起为正式首页 `HomeScreen` + `HomeArtwork`，`ReticleFitCanvas` 自适应预览）；`library/` 准星库（M5-02，W8：`LibraryScreen` 双 Tab + `LibrarySheets` 长按菜单 / 重命名 / 删除 / 调整顺序 / 模板详情）；`settings/` 设置页（M5-04，W8：`SettingsScreen` + 隐私 / 关于 / 清除本地数据弹层）；`quick/` 快捷控制页（M5-06，W8 起步 + W9 收尾走查：`QuickControlsScreen` 实时预览 + 4 开关 + 透明度 + 小窗尺寸）；`presets/` 预设应用动作 `PresetActions` 与模板 UI 映射 `TemplateUi`；`onboarding/` 启动页与首启引导 3 屏（M4-01）；`permission/` 权限与保活页（M4-02）；`profile/` 我的页（M5-04）；`overlay/` 映射与进程级提交落盘；`code/` 准星码导出页（M3-04）与导入页（M3-05：粘贴 / 扫码 `QrScanner` / 相册识别 `ImportImageDecoder` / 解析预览）；`share/` 分享卡片渲染与保存 / 分享（M3-07）；`editor/` 准星编辑页（M5-03，W9：`ReticleEditorScreen` 四场景预览台 / 7 形状 / 主色 + 自定义 HEX / 5 参数 / 位置调整 / 草稿恢复 / 试穿 / 官方模板只读与副本；替换并删除 W5 过渡页 `EditorStubScreen`）；`analytics/` 内存 + 日志埋点（W9 新增 `overlay_crash`）；`SightCraftApplication` 未捕获异常记录器（M4-04，服务运行中崩溃记 E-201 + 埋点）；debug 专属 G2 / W4 验证面板（`src/debug`） | M0-02、M0-03、M1-02 ~ M1-05、M2-01 ~ M2-04、M3-01、M3-02、M3-04 ~ M3-07、M4-01 ~ M4-04、M5-01 ~ M5-04、M5-06、M5-07 |
+| `:app` | Android Application | 唯一 Activity、应用级容器（手动 DI，不引入 Hilt）、路由（启动页 / 首启引导 / 权限与保活 / 首页 / 准星库 / 训练 / 工具 / 我的 / 设置 / 快捷控制 / 准星码 / 编辑当前准星）；首页（`home/`，W3 起由 `HomeRoute` 开关 / 快捷预设驱动真实悬浮准星，W4 起落盘位置与小窗配置，W5 起快捷预设来自 `PresetRepository`，W6 起接入通知权限横幅与底部 5 Tab，W7 起加入悬浮窗权限 / 服务停止横幅与一键恢复、一次性小窗使用提示，W8 / M5-01 起为正式首页 `HomeScreen` + `HomeArtwork`，`ReticleFitCanvas` 自适应预览）；`library/` 准星库（M5-02，W8：`LibraryScreen` 双 Tab + `LibrarySheets` 长按菜单 / 重命名 / 删除 / 调整顺序 / 模板详情）；`settings/` 设置页（M5-04，W8：`SettingsScreen` + 隐私 / 关于 / 清除本地数据弹层）；`quick/` 快捷控制页（M5-06，W8 起步 + W9 收尾走查：`QuickControlsScreen` 实时预览 + 4 开关 + 透明度 + 小窗尺寸）；`presets/` 预设应用动作 `PresetActions` 与模板 UI 映射 `TemplateUi`；`onboarding/` 启动页与首启引导 3 屏（M4-01；W10 起 `SplashRoute` 仅首启停留 1.4s，已完成引导的日常冷启动直接进首页）；`permission/` 权限与保活页（M4-02）；`profile/` 我的页（M5-04）；`overlay/` 映射与进程级提交落盘；`code/` 准星码导出页（M3-04）与导入页（M3-05：粘贴 / 扫码 `QrScanner` / 相册识别 `ImportImageDecoder` / 解析预览）；`share/` 分享卡片渲染与保存 / 分享（M3-07）；`editor/` 准星编辑页（M5-03，W9：`ReticleEditorScreen` 四场景预览台 / 7 形状 / 主色 + 自定义 HEX / 5 参数 / 位置调整 / 草稿恢复 / 试穿 / 官方模板只读与副本；替换并删除 W5 过渡页 `EditorStubScreen`）；`analytics/` 内存 + 日志埋点（W9 新增 `overlay_crash`；W10 新增 `first_screen_ready`）；`SightCraftApplication` 未捕获异常记录器（M4-04，服务运行中崩溃记 E-201 + 埋点）；debug 专属 G2 / W4 验证面板（`src/debug`） | M0-02、M0-03、M1-02 ~ M1-05、M2-01 ~ M2-04、M3-01、M3-02、M3-04 ~ M3-07、M4-01 ~ M4-04、M5-01 ~ M5-04、M5-06、M5-07 |
 | `:core:model` | Kotlin/JVM | 领域模型：`Preset` / `ReticleParams` / `ReticleShape`（含 `label`）/ `BallSize` / `PresetDraft`（W9 新增 `matchesSaved(preset)` 草稿与已保存值比对，M5-03）/ `OverlayState` / `AppSettings`、取值范围与色板、`BuiltinTemplates`（12 套官方模板 + 3 套首装推荐 + `matchingDescription` 内容匹配描述，M3-02 / W6）、`TemplateFilter`（官方模板 8 项筛选纯函数，M5-02 / W8）（纯 Kotlin，单测最快） | M0-04、M2-01、M3-02、M3-06、M5-02、M5-03 |
 | `:core:data` | Android Library | DataStore + kotlinx.serialization：`PersistedState`（含 `seedVersion`）、`StateRepository`、读取失败回退默认并提示；`PresetRepository`（CRUD / 3 套上限 / 排序 / `reorderCustom` 自定义预设排序，M3-01 / W8）、`DraftRepository`（M3-06；W9 新增 `clearIfOwnedBy(presetId)` 只清属于该预设的草稿，M5-03）、`PresetSeeder`（首装幂等写入，M3-02）；`codec`：CrossCode 编解码（M3-03）、`QrCodeEncoder`（ZXing Core 离线生成，M3-04）与 `QrCodeDecoder`（ZXing Core 离线识别，M3-05） | M0-04、M3-01、M3-02、M3-03、M3-04、M3-05、M3-06、M5-02、M5-03 |
-| `:core:designsystem` | Android Library (Compose) | `tokens.css` → Compose 深浅色 Theme（颜色 / 字体 / 圆角 / 间距 / 动效）、38+1 个 Vector 图标、`Sc*` 基础组件 15 个（`ScBottomSheet` 支持 `skipPartiallyExpanded`；`ScButton` W8 新增 `Danger` 变体） | M0-03 |
+| `:core:designsystem` | Android Library (Compose) | `tokens.css` → Compose 深浅色 Theme（颜色 / 字体 / 圆角 / 间距 / 动效）、38+1 个 Vector 图标、`Sc*` 基础组件 15 个（`ScBottomSheet` 支持 `skipPartiallyExpanded`；`ScButton` W8 新增 `Danger` 变体；W10 起可点击组件经 `minimumInteractiveComponentSize()` 保证 ≥48dp 触控热区，`ScSlider` 触控高 48dp） | M0-03 |
 | `:core:overlay` | Android Library | 悬浮准星引擎：`CrosshairRenderer`（7 形状纯几何 + Canvas，M1-01）、`OverlayWindowLayout`（尺寸 / 居中 / 安全区 / 偏移 / 小窗位置与吸边 / 菜单定位数学）、`CrosshairOverlayView`（含调整模式引导环与触摸）、`FloatingBallView`（M2-01 小窗：三档尺寸 / 锁定徽标 / 静置变淡）、`BallMenuView` + `OverlayMenu`（M2-02 小窗菜单：显示准星开关 / 我的预设即点即换 / 编辑 / 位置调整 / 打开 App / 隐藏小窗 / 归中 / 停止；M2-04 动作振动反馈 + 1.6 秒状态文案；M2-03 `OverlayPresetFeed` 菜单与通知共用）、`OverlayNotification`（M2-03 通知标题 / 正文 / 开关按钮文案 / 下一套预设纯函数；W8 新增 `text(...)` 精简通知开关文案）、`OverlayHeartbeat`（M4-02 服务心跳文案与新鲜度纯函数）、`OverlayRecovery`（M4-04 / W9：退出原因码 `OverlayExitReason` E-101 / E-102 / E-201 / E-202 / E-203 / E-204、`ExitRecord`、`canAutoRestart` 限频 ≤ 1 次/分钟、`describe` 原因码文案）、`OverlayGuard`（M4-04 / W9：SharedPreferences `sightcraft_overlay_guard` 保活记录 `SavedLaunch` / 异常退出记录 / 自动重启时间戳）、`OverlayService`（specialUse 前台服务 + 准星窗口 + 小窗窗口 + 菜单窗口 + 常驻通知与三个动作 + 更新管线 + 15 秒心跳；W8 通知快捷控制开关；W9 `START_STICKY` 自重启按保活记录恢复 + 限频、`ACTION_RESTART` 手动一键重启、主动停止清理、`lastErrorCode`）、`OverlayController`（W9 `stop()` 先标记主动停止、`lastExit()`、恢复通知 id 1002「一键重启」`showRecoveryNotification / cancelRecoveryNotification`）、`OverlayRuntime` | E1 / E2（W2–W9）、M4-04 |
 | `:feature:editor` | Android Library (Compose) | 准星编辑页 P05（占位模块；MVP 实现在 `:app` `editor/ReticleEditorScreen.kt`，与 `:feature:presets` 同口径） | M5-03（W9，实现位于 `:app`） |
 | `:feature:presets` | Android Library (Compose) | 准星库 / 官方模板 P04（占位模块；MVP 实现在 `:app` `library/`） | M5-02（W8，实现位于 `:app`） |
@@ -53,6 +55,7 @@
 ./gradlew lintDebug                                       # Android Lint（abortOnError = true；含 :tools:poc）
 # CI 同款一条命令：
 ./gradlew :app:assembleDebug :core:model:test :core:data:testDebugUnitTest :core:overlay:testDebugUnitTest lintDebug
+bash tools/check_copy_compliance.sh                          # 文案合规自查（AC-13：禁用词扫描 + 必备提示文案）
 ```
 
 Windows 下可用 `gradlew.bat`，或在 Git Bash 中 `./gradlew`。
@@ -73,7 +76,7 @@ Windows 下可用 `gradlew.bat`，或在 Git Bash 中 `./gradlew`。
 
 ## CI
 
-`.github/workflows/ci.yml`：push / PR 到 `main` 时在 `ubuntu-latest` + JDK 17 上执行 编译 + 单测 + `lintDebug`，并上传测试与 Lint 报告。已接入 GitHub Actions（`YimoLab/SightCraft`，公开仓库）；注意 `gradlew` 在 git 索引中必须是可执行位（`100755`），Windows 上新增脚本文件后需 `git update-index --chmod=+x <file>`。
+`.github/workflows/ci.yml`：push / PR 到 `main` 时在 `ubuntu-latest` + JDK 17 上执行 编译 + 单测 + `lintDebug` + 文案合规自查（`bash tools/check_copy_compliance.sh`，AC-13：10 个禁用词扫描 + 必备提示文案核对，W10 起），并上传测试与 Lint 报告。已接入 GitHub Actions（`YimoLab/SightCraft`，公开仓库）；注意 `gradlew` 在 git 索引中必须是可执行位（`100755`），Windows 上新增脚本文件后需 `git update-index --chmod=+x <file>`。
 
 ## 数据层用法（M0-04）
 
@@ -114,6 +117,8 @@ SightCraftTheme(darkTheme = true) {            // 默认深色；false 走 token
 - 组件清单与视觉口径见 `docs/W2_开发记录.md`；图标 `SightCraftIcons` 由 `design/icons.svg` 生成（24dp 网格 Vector，`ScIcon` 以 `tint` 着色）。
 - 首页 `com.sightcraft.app.home.HomeContent`（状态无关，`HomeScreen.kt`，W8 / M5-01 正式首页）+ `HomeRoute`（接线 `StateRepository` / `PresetRepository` 与 `OverlayController`）；W5 起快捷预设由 `PresetRepository` 中「我的预设」（首装 3 套推荐 + 用户自定义，不含官方只读模板）驱动，`HomePresets.kt` 只保留映射与 `RecommendedHomePresets` 占位（首装写入完成前使用同一组参数）。W8 起 Hero 与卡片预览统一用 `ReticleFitCanvas`（`ReticleCanvas` 的 `zoom` 参数 + 自适应缩放，见「首页、准星库、设置、快捷控制（W8）」）。
 - `ScButton` 变体：`Primary / Ghost / Tint / Quiet / Danger`（W8 新增 `Danger`：危险色底 + `inkOnBrand` 字，用于删除预设 / 清除本地数据确认按钮）。
+- 触控热区（W10 / M5-05，PRD 6.4）：视觉尺寸按设计稿不变，可点击 / 可触摸区域经 Material3 `minimumInteractiveComponentSize()` 扩至 ≥48dp——`ScButton`（Md 52 / Sm 40 / Xs 32）、`ScIconButton`（44）、可点击 `ScChip`（34）、`ScNumberField`（44）、`ScSectionHeader` 文字链（行 34 → 48）、`ScSwitch`（56×44 / 50×44）；`ScSlider` 触控高 44 → 48dp（轨道 / 滑块视觉不变）。各页面点位（首页 / 准星库 / 编辑页 / 快捷控制 / 准星码 / 引导 / 权限页）同口径，清单见 `docs/W10_开发记录.md` §2.1。
+- 字号倍率（W10 / M5-05）：1.3 倍系统字号下不截断——列表 / 卡片标题与提示文案 `maxLines = 2`，按钮 / 数值用 `widthIn(min)` / 高度用 `heightIn(min)`，卡片元信息行用 `FlowRow` 折行（§2.2）。
 
 ## 准星渲染用法（M1-01）
 
@@ -304,14 +309,14 @@ context.startActivity(ShareCardStore.shareIntent(context, ShareCardStore.writeSh
 
 - `MainActivity` 路由（W8 起 12 项）：`AppRoute.Splash / Onboarding / Permission / Home / Presets / Training / Tools / Profile / Settings / QuickControls / Code / Editor`（`MutableStateFlow`，`onSaveInstanceState` 保存，旋转等配置变更后保持当前页）；冷启动 `route = routeFromIntent(intent) ?: AppRoute.Splash`（小窗菜单 / 通知的 `OverlayService.EXTRA_OPEN_ROUTE` 直达仍优先于启动页）；`onNewIntent`（`singleTop`）`route = routeFromIntent(intent) ?: AppRoute.Home` 并记暖启动 `app_open`。W9 起编辑页目标 `editorTarget`（目标预设 id，null = 当前生效预设）与返回目标 `editorBackTo` 为 Activity 级 `StateFlow`（`sightcraft.editor.target / sightcraft.editor.back` 随实例状态保存恢复）；冷启动 / `onNewIntent` 的 `AppRoute.Editor`（小窗菜单「编辑当前准星」）置 `editorTarget = null, editorBackTo = Home`。
 - 返回键：启动页不拦截；引导页内回到上一屏；权限页由页内 `BackHandler` 回到引导第 3 屏或「我的」；准星库「官方模板」分段由页内 `BackHandler` 先回到「我的预设」；设置 / 快捷控制由页内 `BackHandler` 回到「我的」（快捷控制「完成」回首页）；编辑页内 `BackHandler` 先执行退出逻辑（保存草稿 / 撤销试穿 / 退出位置调整）再回 `editorBackTo`（首页 / 准星库）；`MainActivity` 兜底：准星码页按 `codeBackTo`（首页 / 我的 / 准星库）、编辑页按 `editorBackTo`，其余非首页页面回首页。
-- 首启判断与引导：`SplashRoute` 停留 1.4 秒或轻触任意处 → 读 `AppSettings.onboardingCompleted` → 已完成进首页，否则进 `OnboardingRoute` 3 屏 → 第 3 屏「开启悬浮层」进 `PermissionRoute(fromOnboarding = true)`。置 `onboardingCompleted = true` 的出口：引导「跳过」、权限页「稍后再说 / 完成」、权限页「开启悬浮层」成功启动服务；清除数据（`pm clear` 或「设置 → 清除本地数据」）后回到启动页 / 首启引导（AC-12）。`AppSettings` W7 新增 `onboardingCompleted` / `ballCoachSeen`（默认 false）。第 3 屏正文下方 W8 新增游戏协议提示（AC-13：「部分游戏可能对第三方悬浮窗有检测或限制，请遵守所游玩游戏的用户协议；本产品不保证任何游戏内的显示效果。」）。
+- 首启判断与引导：`SplashRoute` 进入即读 `AppSettings.onboardingCompleted` → **已完成进首页（W10 起不再等待启动页停留，AC-01 冷启动 ≤1.5s）**；未完成（首启）→ 停留在品牌启动页 1.4 秒或轻触任意处 → `OnboardingRoute` 3 屏 → 第 3 屏「开启悬浮层」进 `PermissionRoute(fromOnboarding = true)`。置 `onboardingCompleted = true` 的出口：引导「跳过」、权限页「稍后再说 / 完成」、权限页「开启悬浮层」成功启动服务；清除数据（`pm clear` 或「设置 → 清除本地数据」）后回到启动页 / 首启引导（AC-12）。`AppSettings` W7 新增 `onboardingCompleted` / `ballCoachSeen`（默认 false）。第 3 屏正文下方 W8 新增游戏协议提示（AC-13：「部分游戏可能对第三方悬浮窗有检测或限制，请遵守所游玩游戏的用户协议；本产品不保证任何游戏内的显示效果。」）。
 - 底部 5 Tab（M5-07，W6；W7 起「我的」为正式页；W8 起首页 / 准星库为正式页）：`ScTab.toRoute()`；首页 = `HomeRoute`；准星库 = `LibraryRoute`（`library/LibraryScreen.kt`，分段「我的预设 / 官方模板」，分段状态 `libraryTabName` 在 `MainActivity` 保存；首页「管理 / 新建预设」→ 我的预设，「精选模板 / 全部 12 套」→ 官方模板；底部 Tab 点击先回到「我的预设」）；我的 = `ProfileRoute`（`profile/ProfileScreen.kt`：离线玩家卡 + 我的准星套数、Pro 横幅（V2）、偏好与工具（游戏库 / 深色模式 / 模板广场为 Toast 占位，快捷控制 → `QuickControlsRoute`，权限与保活自检 → `PermissionRoute(fromOnboarding = false)`，准星码导入导出 → 准星码页）、设置齿轮 → `SettingsRoute`、页脚、`ScTabBar`）；训练 / 工具仍为 `ComingSoonScreen`（`ComingSoonPages.specFor(tab)`：按 D7 标「即将上线 · V1 版本」）。
 - 准星码页「导入准星码」Tab 可从准星库 `ImportCard` 直达（`CodeExportRoute(initialTab = 1)`）；首页 /「我的」进入落「导出分享」Tab。
 - 编辑页（W9 / M5-03）：`com.sightcraft.app.editor.ReticleEditorRoute(container, presetId, onBack, onApplied)` 正式替换 W5 过渡页 `EditorStubScreen`（已删除）；首页「编辑」、准星库「编辑 / 新建 / 复制 / 复制并编辑」传目标预设 id，小窗菜单「编辑当前准星」传 null（当前生效预设）；「应用并开启」成功直接回首页（见下节「准星编辑页、异常恢复与存储提示」）。
 
 ## 启动页、首启引导、权限与保活、我的（M4-01 / M4-02 / M4-03 / M5-04，W7）
 
-- **启动页**（`com.sightcraft.app.onboarding.SplashRoute` / `SplashScreen`，`design/splash.html`）：渐变底 + 遮罩网格 + 橙色柔光 + 双向旋转虚线轨道 + 橙色准星标 + 「准星工坊 / SIGHTCRAFT / 把准星，调成你的样子。」；`SPLASH_DURATION_MS = 1_400L` 或轻触任意处 → `onDecided(onboardingCompleted)`。冷启动 `onCreate` 记 `app_open { launch_type = cold, first_open, version }`（每进程一次；旋转重建不重记）。
+- **启动页**（`com.sightcraft.app.onboarding.SplashRoute` / `SplashScreen`，`design/splash.html`）：渐变底 + 遮罩网格 + 橙色柔光 + 双向旋转虚线轨道 + 橙色准星标 + 「准星工坊 / SIGHTCRAFT / 把准星，调成你的样子。」；`SPLASH_DURATION_MS = 1_400L` 或轻触任意处 → `onDecided(onboardingCompleted)`；W10 起该停留**仅首启**生效（未完成引导才等待），已完成引导的日常冷启动读完本地状态直接进首页（启动页仅作冷启动首帧占位），并记 `first_screen_ready { screen = home | onboarding, since_process_start_ms }`（距进程启动毫秒数，每进程一次）。冷启动 `onCreate` 记 `app_open { launch_type = cold, first_open, version }`（每进程一次；旋转重建不重记）。
 - **首启引导 3 屏**（`OnboardingRoute` / `OnboardingScreen`，`design/onboarding*.html`）：第 1 屏 `ObArtA` 准星构成插画；第 2 屏 `ObArtB` 实时可调预览（大小 12–48 dp、粗细 1–8 dp 整数、4 色板，`ReticleCanvas` 122dp，`rememberSaveable`）；第 3 屏 `ObArtC` 悬浮场景（「仅显示准星 · 不读取画面」）。每屏曝光 / 下一步 / 跳过记 `onboarding_step { step, action }`；「跳过」与第 3 屏「稍后再说」→ `onboardingCompleted = true` → 首页；「开启悬浮层」→ 权限与保活页。
 - **权限与保活页**（`com.sightcraft.app.permission.PermissionRoute` / `PermissionScreen` + `PermissionChecks`，`design/permission.html`）：
   1. 顶部状态卡「悬浮层已就绪 / 悬浮层已暂停」；
@@ -361,6 +366,20 @@ context.startActivity(ShareCardStore.shareIntent(context, ShareCardStore.writeSh
 ## 许可证
 
 本项目为 **YimoLab 的专有财产，保留所有权利**（详见根目录 `LICENSE`）。未经书面许可，不得复制、分发、修改或用于商业用途；仓库公开展示不构成任何许可。
+
+## W10 进度（2026-12-30）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| M5-05 收口 | ✅ 完成 | **48dp 触控热区**（PRD 6.4）：视觉尺寸按设计稿不变，`minimumInteractiveComponentSize()` 扩热区——`:core:designsystem` `ScButton`（Md 52 / Sm 40 / Xs 32）/ `ScIconButton`（44）/ 可点击 `ScChip`（34）/ `ScNumberField`（44）/ `ScSectionHeader` 文字链（行 34 → 48）/ `ScSwitch`（56×44 / 50×44），`ScSlider` 触控高 44 → 48dp；`:app` 首页 Hero 胶囊、准星库分段 / 筛选 / 铅笔（28dp 视觉放进 48dp 盒）/ 排序箭头、编辑页重置 / 场景切换 / 色板、快捷控制完成 / 小窗尺寸、准星码分段（46 → `heightIn(min = 46)` + 内层）、导入粘贴行、引导跳过 / 上一步、权限页完成。**1.3 倍字号** 10 处修复：首页横幅与快捷预设格（`maxLines = 2`、`heightIn(min = 82)`）、准星库我的预设 / 官方模板卡片（名称 2 行、元信息 `FlowRow`）、我的玩家卡副标题、编辑页「保存预设」与导入页「相册识别」（`widthIn(min)`）、引导第 2 屏数值、快捷控制状态条。**对比度**：深色主题文本组合全部 ≥4.5（最低 4.60；1 个 10sp 计数角标 4.47 为设计稿原色不改），浅色主题不启用（V1）。**减少动画**：系统动画缩放 0 下冷启动 / 启动页正常，唯一无限动画在启动页。**空态 / 错误态 / 二次确认**审计通过（`docs/W10_开发记录.md` §2.5） |
+| 文案合规自查（AC-13） | ✅ 完成 | `tools/check_copy_compliance.sh`（10 个禁用词扫描 + 4 条必备提示文案核对）+ CI 步骤；本机全部通过 |
+| 冷启动优化（AC-01） | ✅ 完成 | `SplashRoute`：进入即读 `onboardingCompleted`，仅首启停留 1.4s（可轻触跳过），已完成引导的日常冷启动直接进首页；`Analytics` 新增 `first_screen_ready { screen, since_process_start_ms }`；实测 首页可交互 `first_screen_ready` 中位 1346 ms（6 次 1335–1392 ms，≤1.5s ✅；首帧 TotalTime 1072–1108 ms） |
+| 集成测试 | ✅ 完成 | 全新安装全链路真机走查（首启 3 屏 → 权限与保活 → 首页 → 通知三动作 → 编辑 → 准星库 → 官方模板 → 准星码导出 / 导入 / 扫码 → 快捷控制 → 设置 / 分享卡片 → 清除数据 → 重新开启）；无 P0 缺陷 |
+| 性能基准 | ⚠️ 已测 | debug 构建：冷启动 首页可交互 `first_screen_ready` 中位 1346 ms（6 次 1335–1392 ms，≤1.5s ✅；首帧 TotalTime 1072–1108 ms）；静止 CPU 0.05–0.18%（≤2% ✅）；响应时延 8.5–81ms（≤200ms ✅）；APK 13.35 MiB debug / 9.21 MiB release 未签名（≤25MB ✅）；耗电 ⚠️ 整机 ≈6.0%/h、应用归属（剔除屏幕）≈2.4 mAh/h ≈ 0.09%/h（口径待对齐）；**PSS 143.7–148.3MB vs ≤30MB ❌**（Compose debug 基线，口径待拍板） |
+| 稳定性（AC-11） | ⚠️ 部分 | 灭屏 5 分钟自动恢复 ✅；约 20 分钟亮屏挂机无崩溃 / 无 ANR / PSS 稳定；8h 挂机 → W11 |
+| 真机验收（W10） | ✅（小米机） | 红米 22081212C / HyperOS 3.0 / Android 15：记录见 `docs/W10_开发记录.md` §5–§7；验证后设备已清除应用数据并复位权限 / 白名单 / 系统设置（数据与权限为空的全新安装态） |
+
+详见 `docs/W10_开发记录.md`（单测 192 条：模型 25 / 数据 89（1 条 Windows 跳过）/ overlay 78；`lintDebug` 0 error / 5 warning / 1 hint；6 权限不变、无新增依赖）。**提测版本就绪**；下一步 W11：兼容矩阵回归 + 上架合规自查 + P0 / P1 修复 + 内测分发 → G6（RC 包）。
 
 ## W9 进度（2026-12-30）
 
