@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -25,7 +26,7 @@ import com.sightcraft.core.designsystem.theme.SightCraftTheme
 /**
  * 开关（app.css `.switch`）：轨道 52×32，滑块 22；[small] 为 46×28 / 19（`.switch--sm`）。
  * 关闭：`--surface-3` 轨道 + `--line-strong` 描边 + 浅灰滑块；开启：品牌色轨道 + 深色滑块（#1B0C04）。
- * 触控区固定 44dp 高，语义角色为 Switch。
+ * 触控热区：视觉容器 56×44 / 小号 50×44，经 `minimumInteractiveComponentSize()` 扩至 ≥48dp 高（M5-05）；语义角色为 Switch。
  */
 @Composable
 fun ScSwitch(
@@ -67,6 +68,7 @@ fun ScSwitch(
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
+            .minimumInteractiveComponentSize()
             .size(width = if (small) 50.dp else 56.dp, height = 44.dp)
             .toggleable(
                 value = checked,

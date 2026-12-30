@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -229,6 +230,7 @@ fun QuickControlsRoute(
             actions = {
                 Box(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .height(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onDone)
@@ -284,7 +286,7 @@ fun QuickControlsRoute(
                         letterSpacing = 0.26.sp,
                     ),
                     color = colors.ink2,
-                    maxLines = 1,
+                    maxLines = 2, // 1.3 倍字号下长状态文案折行而不截断（M5-05）
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -895,6 +897,7 @@ private fun SizeOption(label: String, active: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .height(44.dp)
             .widthIn(min = 44.dp)
             .clip(shape)

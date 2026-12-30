@@ -3,6 +3,8 @@ package com.sightcraft.app
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Process
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -85,7 +87,9 @@ internal fun AppRoute.toTabOrNull(): ScTab? = when (this) {
  * W5（M2-02 / M3-02 / M3-04 / M3-07）起增加准星码页、编辑过渡页与小窗菜单直达；
  * W6（M5-07）起底部 5 Tab 接入路由：首页 / 准星库 / 训练 / 工具 / 我的（后四者当时为占位页）；
  * W7（M4-01 / M4-02 / M4-03 / M5-04 起步）起：
- * - 冷启动先进启动页（Splash，1.4s 或轻触跳过），按 `AppSettings.onboardingCompleted` 决定进首页或首启引导 3 屏；
+ * - 冷启动先进启动页（Splash），按 `AppSettings.onboardingCompleted` 决定进首页或首启引导 3 屏；
+ *   W10（AC-01 冷启动 ≤1.5s）起仅首启在启动页停留 1.4s（可轻触跳过），已完成引导的日常冷启动读完本地状态即进首页
+ *   （见 `SplashRoute`），并记 `first_screen_ready` 埋点；
  * - 引导第 3 屏「开启悬浮层」进权限与保活页（`permissionFromOnboarding = true`），授权返回后自动开启默认准星并回首页；
  * - 「跳过 / 稍后再说 / 完成 / 开启成功」都会把 `onboardingCompleted` 置为 true（清除数据后回到初始引导，AC-12）；
  * - 「我的」Tab 为正式页（离线玩家卡、Pro 横幅、权限与保活自检入口、准星码入口）；
@@ -117,6 +121,12 @@ class MainActivity : ComponentActivity() {
     private val editorBackTo = MutableStateFlow(AppRoute.Home)
 
     private var coldOpenRecorded = false
+
+    /** W10 / AC-01 冷启动埋点：本次进程正从启动页离开、等待首个页面（首页 / 引导）完成首帧合成。 */
+    private var awaitingFirstScreenFromSplash = false
+
+    /** `first_screen_ready` 每进程只记一次。 */
+    private var firstScreenReadyRecorded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -201,10 +211,25 @@ class MainActivity : ComponentActivity() {
                     onboardingStep -= 1
                 }
 
+                // W10 / AC-01 冷启动埋点 `first_screen_ready`：从启动页离开后，首个页面（首页 / 引导）完成组合即记录
+                // （本效果在首帧合成提交后、绘制前运行，作为「可交互」的耗时口径；每进程一次，见 Analytics）。
+                LaunchedEffect(current) {
+                    if (awaitingFirstScreenFromSplash && !firstScreenReadyRecorded &&
+                        (current == AppRoute.Home || current == AppRoute.Onboarding)
+                    ) {
+                        awaitingFirstScreenFromSplash = false
+                        firstScreenReadyRecorded = true
+                        recordFirstScreenReady(
+                            if (current == AppRoute.Home) Analytics.SCREEN_HOME else Analytics.SCREEN_ONBOARDING,
+                        )
+                    }
+                }
+
                 when (current) {
                     AppRoute.Splash -> SplashRoute(
                         container = container,
                         onDecided = { completed ->
+                            awaitingFirstScreenFromSplash = true
                             route.value = if (completed) AppRoute.Home else AppRoute.Onboarding
                         },
                     )
@@ -376,6 +401,22 @@ class MainActivity : ComponentActivity() {
                 ),
             )
         }
+    }
+
+    /**
+     * `first_screen_ready`（W10 / AC-01 冷启动埋点）：距进程启动（[Process.getStartElapsedRealtime]）到首个页面
+     * 完成首帧合成的毫秒数 + 页面名。仅内存 + Logcat（D8 未拍板），用于性能基准与回归对比。
+     */
+    private fun recordFirstScreenReady(screen: String) {
+        val sinceProcessStartMs = (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
+            .coerceAtLeast(0L)
+        Analytics.record(
+            Analytics.EVENT_FIRST_SCREEN_READY,
+            mapOf(
+                Analytics.PARAM_SCREEN to screen,
+                Analytics.PARAM_SINCE_PROCESS_START_MS to sinceProcessStartMs.toString(),
+            ),
+        )
     }
 
     @Suppress("DEPRECATION")

@@ -25,12 +25,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -299,7 +301,7 @@ fun CodeImportTab(
                         )
                     }
                 },
-                modifier = Modifier.width(128.dp),
+                modifier = Modifier.widthIn(min = 128.dp),
                 variant = ScButtonVariant.Ghost,
                 enabled = !busy,
                 leadingIcon = {
@@ -381,6 +383,7 @@ private fun PasteCard(
                 )
                 Row(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .height(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onPaste)

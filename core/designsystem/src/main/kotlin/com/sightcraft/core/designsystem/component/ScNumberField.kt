@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +34,8 @@ import com.sightcraft.core.designsystem.theme.SightCraftTheme
 import com.sightcraft.core.designsystem.theme.SightCraftType
 
 /**
- * 数值输入框（编辑器精确调参）：高 44dp、圆角 12dp、`--surface-2` 底 + 细描边，等宽数字居中，
- * 右侧可选单位后缀（dp / %）。
+ * 数值输入框（编辑器精确调参）：高 44dp（触控热区经 `minimumInteractiveComponentSize()` 扩至 ≥48dp，M5-05）、
+ * 圆角 12dp、`--surface-2` 底 + 细描边，等宽数字居中，右侧可选单位后缀（dp / %）。
  *
  * 行为：输入时若落在 [range] 内立即回调；失焦或 IME「完成」时把越界 / 空值钳制回范围并同步文本。
  * 越界文本以 `--danger` 描边提示。
@@ -70,6 +71,7 @@ fun ScNumberField(
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
+            .minimumInteractiveComponentSize()
             .height(44.dp)
             .clip(shape)
             .background(colors.surface2)

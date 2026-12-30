@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -616,6 +619,7 @@ private fun LibrarySegItem(
     val itemShape = RoundedCornerShape(11.dp)
     Row(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .height(44.dp)
             .clip(itemShape)
             .background(if (active) colors.surface3 else Color.Transparent, itemShape)
@@ -666,7 +670,7 @@ private fun ActiveBadge(modifier: Modifier = Modifier) {
 }
 
 /** 我的预设卡片（design/presets.html `.pcard`）：点按应用、铅笔进入编辑、长按打开操作弹层。 */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun MyPresetCard(
     preset: Preset,
@@ -747,7 +751,7 @@ private fun MyPresetCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 11.dp),
+                .padding(start = 12.dp, end = 2.dp, top = 10.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -760,13 +764,14 @@ private fun MyPresetCard(
                         fontWeight = FontWeight(700),
                     ),
                     color = colors.ink,
-                    maxLines = 1,
+                    maxLines = 2, // 1.3 倍字号下长名称折行而非省略（M5-05）
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = preset.shape.label,
@@ -783,21 +788,28 @@ private fun MyPresetCard(
                     )
                 }
             }
+            // 编辑：视觉 28dp（设计稿），触控热区经 minimumInteractiveComponentSize 扩至 48dp（M5-05）
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(colors.surface2)
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onEditClick)
                     .semantics { contentDescription = "编辑「${preset.name}」" },
                 contentAlignment = Alignment.Center,
             ) {
-                ScIcon(
-                    icon = SightCraftIcons.Pencil,
-                    contentDescription = null,
-                    tint = colors.muted,
-                    size = 15.dp,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(colors.surface2, RoundedCornerShape(9.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ScIcon(
+                        icon = SightCraftIcons.Pencil,
+                        contentDescription = null,
+                        tint = colors.muted,
+                        size = 15.dp,
+                    )
+                }
             }
         }
     }
@@ -1091,6 +1103,7 @@ private fun TemplateFilterChip(
     }
     Row(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .height(44.dp)
             .background(background, shape)
             .border(1.dp, border, shape)
@@ -1116,6 +1129,7 @@ private fun TemplateFilterChip(
 }
 
 /** 官方模板卡片（design/templates.html `.tcard`）：免费 / 可试用角标 + PRO 角标 + 实时准星预览。 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TemplateCard(
     template: BuiltinTemplate,
@@ -1189,9 +1203,10 @@ private fun TemplateCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = template.category,

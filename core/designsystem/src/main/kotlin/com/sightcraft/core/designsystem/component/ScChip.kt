@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +27,7 @@ import com.sightcraft.core.designsystem.theme.SightCraftType
 /**
  * 筛选 / 标签胶囊（app.css `.chip`）：高 34dp、全圆角、13sp W600。
  * 选中态为品牌浅底 + 品牌描边 + 品牌色文字；未选中为表面色 + 细描边 + 次级文字。
- * 传入 [onClick] 时可点击（语义 `selected`）。
+ * 传入 [onClick] 时可点击（语义 `selected`）；可点击时触控热区经 `minimumInteractiveComponentSize()` 扩至 ≥48dp（M5-05）。
  */
 @Composable
 fun ScChip(
@@ -57,6 +58,7 @@ fun ScChip(
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
+            .then(if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier)
             .height(34.dp)
             .then(background)
             .then(clickModifier)

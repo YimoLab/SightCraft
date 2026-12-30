@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ enum class ScButtonSize { Md, Sm, Xs }
  * - Primary：品牌橙纵向渐变（#FF7E3A → #FF6A1F → #F65F17），深色墨字，圆角 14dp；
  * - Ghost：表面色 + 描边；Tint：品牌浅底 + 品牌描边；Quiet：透明底。
  * - 禁用时整体 45% 透明度且不可点击（同 `.btn:disabled`）。
+ * - 触控热区（PRD 6.4，M5-05）：视觉尺寸不变（52 / 40 / 32dp），经 `minimumInteractiveComponentSize()` 把可点击区域扩至 ≥48dp。
  */
 @Composable
 fun ScButton(
@@ -104,6 +106,7 @@ fun ScButton(
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
+            .minimumInteractiveComponentSize()
             .then(background)
             .height(height)
             .clip(shape)
@@ -123,7 +126,7 @@ fun ScButton(
 /** 图标按钮样式（app.css `.icon-btn` / `--glass` / `--soft` / `--accent`）。 */
 enum class ScIconButtonVariant { Glass, Soft, Accent, Plain }
 
-/** 44dp 图标按钮（点击区 ≥ 44dp；圆角 14dp）。 */
+/** 44dp 图标按钮（视觉 44dp、圆角 14dp；触控热区经 `minimumInteractiveComponentSize()` 扩至 ≥48dp，M5-05）。 */
 @Composable
 fun ScIconButton(
     @DrawableRes icon: Int,
@@ -154,6 +157,7 @@ fun ScIconButton(
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
+            .minimumInteractiveComponentSize()
             .size(44.dp)
             .then(background)
             .clip(shape)

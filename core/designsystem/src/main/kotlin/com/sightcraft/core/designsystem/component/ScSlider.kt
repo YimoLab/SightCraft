@@ -24,7 +24,8 @@ import kotlin.math.roundToInt
  * 参数滑杆（编辑器用，M0-03）。
  *
  * 视觉：4dp 轨道（`--surface-3`，已选段品牌色）+ 24dp 滑块（5dp 品牌色环 + `#F6F9FD` 白芯），
- * 触控高度 44dp；支持点按定位与横向拖动，[steps] > 0 时吸附到离散档位（两端 + 中间 steps 档）。
+ * 触控高度 48dp（M5-05 起由 44dp 提升至 48dp 以满足 PRD 6.4；轨道 / 滑块视觉位置不变）；
+ * 支持点按定位与横向拖动，[steps] > 0 时吸附到离散档位（两端 + 中间 steps 档）。
  * 语义：不依赖 Material Slider，颜色 / 圆角完全走设计令牌。
  */
 @Composable
@@ -53,7 +54,7 @@ fun ScSlider(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(48.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .pointerInput(enabled, valueRange, steps) {
                 if (!enabled) return@pointerInput

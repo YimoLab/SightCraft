@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -390,6 +393,7 @@ private fun HeroLivePill(running: Boolean, onClick: () -> Unit, modifier: Modifi
     Row(
         modifier = modifier
             .alpha(if (running) 1f else 0.35f)
+            .minimumInteractiveComponentSize()
             .height(44.dp)
             .background(Color(0xD1121A28), shape) // rgba(18,26,40,.82)
             .border(1.dp, colors.lineStrong, shape)
@@ -429,6 +433,7 @@ private fun HeroEditPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .height(44.dp)
             .background(Color(0xD1121A28), shape)
             .border(1.dp, colors.lineStrong, shape)
@@ -551,7 +556,7 @@ private fun HomeNoticeBanner(notice: HomeNotice, onClick: () -> Unit, modifier: 
                 text = notice.title,
                 style = SightCraftType.label,
                 color = colors.ink,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(1.dp))
@@ -559,7 +564,7 @@ private fun HomeNoticeBanner(notice: HomeNotice, onClick: () -> Unit, modifier: 
                 text = notice.detail,
                 style = SightCraftType.captionSm,
                 color = colors.muted,
-                maxLines = 1,
+                maxLines = 2, // 1.3 倍字号下提示文案折行而不截断（M5-05）
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -654,7 +659,7 @@ private fun QuickPresetTile(
     }
     Box(
         modifier = modifier
-            .height(82.dp)
+            .heightIn(min = 82.dp)
             .then(shadowModifier)
             .clip(shape)
             .background(colors.surface, shape)
@@ -666,7 +671,7 @@ private fun QuickPresetTile(
             modifier = Modifier
                 .align(Alignment.Center)
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -681,7 +686,8 @@ private fun QuickPresetTile(
                 text = preset.name,
                 style = SightCraftType.label.copy(lineHeight = 18.sp),
                 color = if (active) colors.ink else colors.ink2,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
+                maxLines = 2, // 1.3 倍字号下长名称折行而非省略（M5-05）
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -708,7 +714,7 @@ private fun QuickPresetAddTile(onClick: () -> Unit, modifier: Modifier = Modifie
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
-            .height(82.dp)
+            .heightIn(min = 82.dp)
             .clip(shape)
             .background(colors.surface.copy(alpha = 0.45f), shape)
             .drawBehind {

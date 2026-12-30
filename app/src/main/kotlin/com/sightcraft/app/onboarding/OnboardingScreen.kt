@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,7 +85,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** 启动页自动停留时长（design/splash.html：轻触任意处可提前继续）。 */
+/** 首启（未完成引导）时品牌启动页的自动停留时长（design/splash.html：轻触任意处可提前继续）；已完成引导的冷启动不停留（W10 / AC-01）。 */
 private const val SPLASH_DURATION_MS = 1_400L
 
 // ---------------------------------------------------------------------------------------------
@@ -92,8 +93,12 @@ private const val SPLASH_DURATION_MS = 1_400L
 // ---------------------------------------------------------------------------------------------
 
 /**
- * 启动页状态容器：停留 [SPLASH_DURATION_MS] 或用户轻触任意处后，读取 `AppSettings.onboardingCompleted`
- * 决定去首页还是首启引导（AC-12：清除数据后回到初始引导）。只触发一次。
+ * 启动页状态容器：读取 `AppSettings.onboardingCompleted` 决定去首页还是首启引导（AC-12：清除数据后回到初始引导）。
+ * - 首启（未完成引导）：按设计稿（`design/splash.html`「品牌启动页，轻触进入引导」）停留 [SPLASH_DURATION_MS]
+ *   或用户轻触任意处 → 引导 3 屏；
+ * - 已完成引导的日常冷启动（W10 / AC-01 冷启动 ≤1.5s）：不再等待启动页停留，读完本地状态即进首页
+ *   （启动页只占 Android 冷启动首帧的短暂占位；首启的品牌停留不变）。
+ * 只触发一次（`handled` 防重入）。
  */
 @Composable
 fun SplashRoute(
@@ -107,19 +112,27 @@ fun SplashRoute(
         if (!handled) {
             handled = true
             scope.launch {
-                val completed = runCatching {
-                    container.stateRepository.state.first().settings.onboardingCompleted
-                }.getOrDefault(false)
-                onDecided(completed)
+                onDecided(readOnboardingCompleted(container))
             }
         }
     }
     LaunchedEffect(Unit) {
-        delay(SPLASH_DURATION_MS)
-        proceed()
+        val completed = readOnboardingCompleted(container)
+        if (handled) return@LaunchedEffect
+        if (!completed) {
+            delay(SPLASH_DURATION_MS)
+            if (handled) return@LaunchedEffect
+        }
+        handled = true
+        onDecided(completed)
     }
     SplashScreen(onContinue = proceed, modifier = modifier)
 }
+
+/** 读取首启完成标记；读取失败按未完成处理（回到引导不丢人）。 */
+private suspend fun readOnboardingCompleted(container: AppContainer): Boolean = runCatching {
+    container.stateRepository.state.first().settings.onboardingCompleted
+}.getOrDefault(false)
 
 /** 启动页视觉（design/splash.html）：径向渐变底 + 渐隐网格 + 暖光 + 双轨道 + 品牌标 + 品牌名 + 底部提示。 */
 @Composable
@@ -536,6 +549,7 @@ private fun ObTopBar(onSkip: () -> Unit, modifier: Modifier = Modifier) {
         }
         Box(
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .height(44.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(onClick = onSkip)
@@ -664,6 +678,7 @@ private fun ObTextLink(text: String, onClick: () -> Unit, modifier: Modifier = M
     val colors = SightCraftTheme.colors
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .height(44.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
@@ -1083,7 +1098,7 @@ private fun ObSliderRow(
             style = SightCraftType.monoValue.copy(fontSize = 13.sp, lineHeight = 18.sp),
             color = colors.ink,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(50.dp),
+            modifier = Modifier.widthIn(min = 50.dp), // 1.3 倍字号下「24 dp」不截断（M5-05）
             maxLines = 1,
         )
     }

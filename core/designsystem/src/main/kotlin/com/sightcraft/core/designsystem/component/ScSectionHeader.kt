@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +19,7 @@ import com.sightcraft.core.designsystem.theme.SightCraftType
 
 /**
  * 区块标题行（home.html `.section-head`）：左侧 15sp W700 标题，右侧可选品牌色文字链 + 13dp 右箭头（`.section-link`）。
+ * 可点击的文字链经 `minimumInteractiveComponentSize()` 扩至 ≥48dp 触控热区（M5-05），整行随之由 34dp 增至 48dp。
  */
 @Composable
 fun ScSectionHeader(
@@ -43,6 +45,7 @@ fun ScSectionHeader(
         if (actionText != null) {
             Row(
                 modifier = Modifier
+                    .then(if (onActionClick != null) Modifier.minimumInteractiveComponentSize() else Modifier)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(enabled = onActionClick != null) { onActionClick?.invoke() }
                     .padding(start = 8.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),

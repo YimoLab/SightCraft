@@ -59,6 +59,17 @@ object Analytics {
     /** M4-04 服务异常退出（崩溃记录器写入）：error_code = OverlayExitReason.code，preset_shape = 形状 wireName。 */
     const val EVENT_OVERLAY_CRASH = "overlay_crash"
 
+    /**
+     * W10 / AC-01 冷启动埋点：本次进程从启动页进入首个页面（首页 / 引导）并完成首帧合成的耗时。
+     * 参数：screen = home / onboarding（[PARAM_SCREEN]），since_process_start_ms = 距进程启动毫秒数
+     * （[PARAM_SINCE_PROCESS_START_MS]，`SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()`）；每进程一次。
+     */
+    const val EVENT_FIRST_SCREEN_READY = "first_screen_ready"
+    const val PARAM_SCREEN = "screen"
+    const val PARAM_SINCE_PROCESS_START_MS = "since_process_start_ms"
+    const val SCREEN_HOME = "home"
+    const val SCREEN_ONBOARDING = "onboarding"
+
     const val PARAM_ERROR_CODE = "error_code"
     const val PARAM_PRESET_SHAPE = "preset_shape"
 

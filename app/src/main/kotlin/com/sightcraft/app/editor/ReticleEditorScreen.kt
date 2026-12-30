@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -437,6 +438,7 @@ private fun EditorScreen(
             actions = {
                 Box(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .height(44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button, onClick = { resetToBaseline() })
@@ -674,6 +676,7 @@ private fun SceneSwitcher(scene: EditorScene, onSelect: (EditorScene) -> Unit, m
             val active = option == scene
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .height(44.dp)
                     .widthIn(min = 44.dp)
                     .clip(RoundedCornerShape(11.dp))
@@ -1178,6 +1181,7 @@ private fun CustomSwatchButton(
 private fun SwatchFrame(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .size(44.dp)
             .clip(CircleShape)
             .clickable(role = Role.RadioButton, onClick = onClick),
@@ -1440,7 +1444,7 @@ private fun EditorBottomBar(
             ScButton(
                 text = "保存预设",
                 onClick = onSave,
-                modifier = Modifier.width(116.dp),
+                modifier = Modifier.widthIn(min = 116.dp),
                 variant = ScButtonVariant.Ghost,
                 enabled = enabled,
             )

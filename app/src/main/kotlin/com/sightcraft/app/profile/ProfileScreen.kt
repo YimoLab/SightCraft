@@ -296,7 +296,7 @@ private fun PlayerCard(myPresetCount: Int, modifier: Modifier = Modifier) {
                         text = "离线模式 · 数据只保存在这台设备",
                         style = SightCraftType.caption,
                         color = colors.muted,
-                        maxLines = 1,
+                        maxLines = 2, // 1.3 倍字号下折行而不截断（M5-05）
                     )
                 }
                 Spacer(Modifier.width(8.dp))
