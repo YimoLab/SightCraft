@@ -37,6 +37,9 @@ jobs:
           lintDebug
           --stacktrace
 
+      - name: 文案合规自查（AC-13 / PRD 7.4）
+        run: bash tools/check_copy_compliance.sh
+
       - name: Upload test & lint reports
         if: always()
         uses: actions/upload-artifact@v4
